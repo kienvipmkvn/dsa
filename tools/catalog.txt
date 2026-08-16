@@ -1,0 +1,76 @@
+# Data Structures & Algorithms catalog -- slug|title|topic|kind
+# Consumed by tools/new.ps1 and tools/sync-progress.ps1. Order is the study order.
+# Slugs must start with a letter (they become class names).
+dynamic-array|Dynamic Array (resizable)|01-arrays|structure
+prefix-sum|Prefix Sum Array|01-arrays|structure
+matrix-ops|Matrix Basics (transpose, rotate, spiral)|01-arrays|algorithm
+singly-linked-list|Singly Linked List|02-linked-lists|structure
+doubly-linked-list|Doubly Linked List|02-linked-lists|structure
+circular-linked-list|Circular Linked List|02-linked-lists|structure
+array-stack|Stack (array-backed)|03-stacks|structure
+linked-stack|Stack (linked-node-backed)|03-stacks|structure
+min-stack|Min Stack (O(1) minimum)|03-stacks|structure
+circular-queue|Queue (circular buffer)|04-queues|structure
+linked-queue|Queue (linked-node-backed)|04-queues|structure
+deque|Double-Ended Queue|04-queues|structure
+hash-table-chaining|Hash Table (separate chaining)|05-hash-tables|structure
+hash-table-open-addressing|Hash Table (open addressing)|05-hash-tables|structure
+hash-set|Hash Set|05-hash-tables|structure
+binary-tree-traversals|Binary Tree Traversals (pre/in/post/level)|06-trees|algorithm
+binary-search-tree|Binary Search Tree|06-trees|structure
+avl-tree|AVL Tree (self-balancing)|06-trees|structure
+segment-tree|Segment Tree (range queries)|06-trees|structure
+fenwick-tree|Fenwick Tree / BIT|06-trees|structure
+binary-heap|Binary Heap (min + max)|07-heaps|structure
+priority-queue|Priority Queue|07-heaps|structure
+trie|Trie (prefix tree)|08-tries|structure
+adjacency-list|Graph (adjacency list)|09-graphs|structure
+adjacency-matrix|Graph (adjacency matrix)|09-graphs|structure
+union-find|Union-Find / Disjoint Set Union|10-disjoint-set|structure
+bubble-sort|Bubble Sort|11-sorting|algorithm
+selection-sort|Selection Sort|11-sorting|algorithm
+insertion-sort|Insertion Sort|11-sorting|algorithm
+merge-sort|Merge Sort|11-sorting|algorithm
+quick-sort|Quick Sort|11-sorting|algorithm
+heap-sort|Heap Sort|11-sorting|algorithm
+counting-sort|Counting Sort|11-sorting|algorithm
+radix-sort|Radix Sort|11-sorting|algorithm
+linear-search|Linear Search|12-searching|algorithm
+binary-search|Binary Search|12-searching|algorithm
+binary-search-bounds|Binary Search Bounds (lower/upper)|12-searching|algorithm
+tower-of-hanoi|Tower of Hanoi|13-recursion|algorithm
+permutations|Generate Permutations|13-recursion|algorithm
+subsets|Generate Subsets (power set)|13-recursion|algorithm
+n-queens|N-Queens|13-recursion|algorithm
+breadth-first-search|Breadth-First Search|14-graph-algorithms|algorithm
+depth-first-search|Depth-First Search|14-graph-algorithms|algorithm
+topological-sort|Topological Sort|14-graph-algorithms|algorithm
+cycle-detection|Cycle Detection (directed + undirected)|14-graph-algorithms|algorithm
+dijkstra|Dijkstra's Shortest Path|14-graph-algorithms|algorithm
+bellman-ford|Bellman-Ford|14-graph-algorithms|algorithm
+floyd-warshall|Floyd-Warshall|14-graph-algorithms|algorithm
+kruskal|Kruskal's MST|14-graph-algorithms|algorithm
+prim|Prim's MST|14-graph-algorithms|algorithm
+fibonacci-dp|Fibonacci (memo + tabulation)|15-dynamic-programming|algorithm
+knapsack-01|0/1 Knapsack|15-dynamic-programming|algorithm
+knapsack-unbounded|Unbounded Knapsack|15-dynamic-programming|algorithm
+longest-common-subsequence|Longest Common Subsequence|15-dynamic-programming|algorithm
+longest-increasing-subsequence|Longest Increasing Subsequence|15-dynamic-programming|algorithm
+edit-distance|Edit Distance|15-dynamic-programming|algorithm
+coin-change-dp|Coin Change (min coins + count ways)|15-dynamic-programming|algorithm
+activity-selection|Activity Selection|16-greedy|algorithm
+fractional-knapsack|Fractional Knapsack|16-greedy|algorithm
+huffman-coding|Huffman Coding|16-greedy|algorithm
+naive-string-search|Naive String Search|17-string-algorithms|algorithm
+kmp|Knuth-Morris-Pratt|17-string-algorithms|algorithm
+rabin-karp|Rabin-Karp (rolling hash)|17-string-algorithms|algorithm
+z-algorithm|Z-Algorithm|17-string-algorithms|algorithm
+bit-basics|Bit Basics (get/set/clear/toggle)|18-bit-manipulation|algorithm
+count-set-bits|Count Set Bits|18-bit-manipulation|algorithm
+power-of-two|Power of Two Checks|18-bit-manipulation|algorithm
+bitmask-subsets|Subsets via Bitmask|18-bit-manipulation|algorithm
+gcd-lcm|GCD and LCM (Euclidean)|19-math-number-theory|algorithm
+sieve-of-eratosthenes|Sieve of Eratosthenes|19-math-number-theory|algorithm
+fast-exponentiation|Fast Exponentiation|19-math-number-theory|algorithm
+prime-factorization|Prime Factorization|19-math-number-theory|algorithm
+modular-arithmetic|Modular Arithmetic|19-math-number-theory|algorithm

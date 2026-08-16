@@ -1,0 +1,9 @@
+{
+  "name": "dsa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Data structures and algorithms in JavaScript, tested with node:test (no dependencies).",
+  "scripts": {
+    "test": "node --test"
+  }
+}

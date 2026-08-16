@@ -1,0 +1,28 @@
+{
+  // C# -- point the extension at the solution so it never asks which to load.
+  "dotnet.defaultSolution": "csharp/Dsa.sln",
+
+  // Java -- tell the language server where the (build-tool-free) source root is.
+  "java.project.sourcePaths": ["java/src"],
+  "java.project.outputPath": "java/bin",
+  "java.configuration.updateBuildConfiguration": "automatic",
+
+  // Python -- `dsa` is the package root, and tests run through stdlib unittest.
+  "python.analysis.extraPaths": ["python"],
+  "python.analysis.typeCheckingMode": "basic",
+  "python.testing.unittestEnabled": true,
+  "python.testing.pytestEnabled": false,
+  "python.testing.cwd": "${workspaceFolder}/python",
+  "python.testing.unittestArgs": ["-s", ".", "-t", ".", "-p", "test_*.py"],
+
+  // Go
+  "go.toolsManagement.autoUpdate": true,
+
+  "files.exclude": {
+    "**/bin": true,
+    "**/obj": true,
+    "**/__pycache__": true
+  },
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true
+}
