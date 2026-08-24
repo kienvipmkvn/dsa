@@ -62,7 +62,10 @@ class DynamicArray {
   pushBack(value) {
     // TODO: if this.#size === this.capacity, #grow() first, then store into slot
     // this.#size and bump the size.
-    throw new Error('TODO: implement pushBack');
+    if(this.#size === this.capacity){
+      this.#grow();
+    }
+    this.set(this.#size++, value)
   }
 
   /** Removes and returns the last element. Throws RangeError if empty. */
@@ -70,7 +73,10 @@ class DynamicArray {
     // TODO: throw a RangeError when empty, otherwise shrink the size by one and
     // return the element that was sitting there. Do not shrink the buffer here --
     // capacity stays put.
-    throw new Error('TODO: implement popBack');
+    if(this.count === 0){
+      throw RangeError();
+    }
+    return this.get(--this.#size);
   }
 
   /**
@@ -81,12 +87,12 @@ class DynamicArray {
    */
   get(index) {
     // TODO: return the slot at `index`.
-    throw new Error('TODO: implement get');
+    return this.#data[index];
   }
 
   set(index, value) {
     // TODO: assign into the slot at `index`.
-    throw new Error('TODO: implement set');
+    this.#data[index] = value;
   }
 
   /** Bounds-checked read. Throws RangeError past the end. */
@@ -94,7 +100,10 @@ class DynamicArray {
     // TODO: validate against this.count (not capacity), then reuse get().
     // Remember index can be negative here, and the buffer would not object --
     // it would just hand back undefined.
-    throw new Error('TODO: implement at');
+    if(index < 0 || index >= this.count){
+      throw RangeError();
+    }
+    return this.get(index);
   }
 
   /** Allocates a bigger buffer and copies the live elements into it. */
@@ -104,7 +113,12 @@ class DynamicArray {
     //       across -> point this.#data at the new buffer.
     // The GC reclaims the old buffer; in C++ this is where you delete[] it, and
     // the order matters -- copy before you free.
-    throw new Error('TODO: implement #grow');
+    const newCapacity = this.capacity === 0 ? 1 : this.capacity * 2;
+    let newArr = new Array(newCapacity).fill(0);
+    for (let i = 0; i < this.#data.length; i++) {
+      newArr[i] = this.#data[i];
+    }
+    this.#data = newArr;
   }
 }
 

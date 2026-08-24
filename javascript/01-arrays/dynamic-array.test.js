@@ -5,7 +5,7 @@ const { DynamicArray } = require('./dynamic-array');
 
 // Flip to false when you start implementing. Until then the suite stays green
 // instead of reporting a screenful of failures for a file you have not written yet.
-const SKIP_UNTIL_IMPLEMENTED = true;
+const SKIP_UNTIL_IMPLEMENTED = false;
 const it = SKIP_UNTIL_IMPLEMENTED ? baseIt.skip : baseIt;
 
 // Mirrors cpp/01-arrays/dynamic-array.test.cpp case for case, so this port has the
