@@ -41,6 +41,103 @@
 // while Get and Set do not -- Get leans on the runtime's own slice bounds check,
 // which panics, the same way the C# indexer leans on the CLR's.
 //
+// Go syntax this file needs, for a C#/Java/JS reader
+// ---------------------------------------------------
+//
+// Only what the methods below actually use. Delete this section once it is obvious.
+//
+// **There is no `public` or `private` -- the first letter decides.** `PushBack` is
+// visible outside the package because it is capitalised; `grow`, `data` and `size`
+// are not. Visibility is spelling, checked by the compiler. Renaming `grow` to
+// `Grow` silently turns an internal helper into public API, and nothing warns you.
+// The test file says `package arrays` too, which is why it can reach `a.data` at
+// all -- Go's unit of privacy is the package, not the type.
+//
+// **Methods live outside the struct, attached by a receiver.** The `(a *DynamicArray)`
+// before the name is the parameter C# spells `this` and Python spells `self`:
+//
+//	func (a *DynamicArray) Len() int { return a.size }
+//	//   ^^^^^^^^^^^^^^^^ the receiver; `a` is just a name you chose
+//
+// You write `a.size`, never a bare `size`. The `*` makes it a **pointer receiver**,
+// which is what lets a method mutate the array -- a value receiver `(a DynamicArray)`
+// gets a *copy*, so `a.size++` inside it would update the copy and vanish on return.
+// That is the single most common Go beginner bug, and it fails silently: the code
+// compiles, the test just reports the value "not sticking". Every method here uses
+// a pointer receiver, including the read-only ones, because mixing the two on one
+// type is its own confusion.
+//
+// **The zero value is usable, so there is no constructor.** `var a DynamicArray`
+// gives you `data == nil, size == 0`, and that is already a valid empty array:
+// `len(nil slice)` is 0, not a crash. No `new`, no `NewDynamicArray()`, nothing to
+// call first. This is why the tests open with `var a DynamicArray` where the C# and
+// Python ports need `new DynamicArray()`.
+//
+// **Types come after names**, and a shared type is written once:
+//
+//	func (a *DynamicArray) Set(index, value int)   // both are int
+//	var newCap int                                 // C#: int newCap;
+//
+// **`make([]int, n)` is the fixed-size allocation**, the equivalent of `new int[n]`
+// -- n slots, all zeroed. Do not confuse it with `append`, which is the thing this
+// exercise exists to write by hand. `len(a.data)` is the buffer length; the third
+// argument to `make` and the builtin `cap()` are the slice header's own capacity
+// field, which this file deliberately ignores in favour of tracking `size` itself.
+//
+// **`copy(dst, src)` is a builtin** that moves min(len(dst), len(src)) elements and
+// returns how many. Write the `for` loop first anyway -- it is the same loop C++
+// has to write by hand -- then note in a comment that `copy` replaces it.
+//
+// **Errors are returned, not thrown.** There is no `try`, no `catch`, no stack
+// unwinding. A function that can fail returns one extra value of type `error`:
+//
+//	func (a *DynamicArray) PopBack() (int, error) {
+//		if a.IsEmpty() {
+//			return 0, ErrEmpty   // still must supply *some* int
+//		}
+//		...
+//		return value, nil        // nil means success
+//	}
+//
+// Note the failure path has to return a real int as well -- 0 by convention, and
+// the caller is expected to check `err` before touching it. `ErrEmpty` is a
+// package-level sentinel value created once with `errors.New`, and the tests
+// compare with `errors.Is(err, ErrEmpty)` rather than `==` so wrapped errors still
+// match. Compare that with `Get`, which returns a bare `int`: it leans on the
+// runtime's slice bounds check, which *panics*. Panic is Go's exception, reserved
+// for programmer error; anything a caller could reasonably handle is a returned
+// error instead.
+//
+// **`:=` declares and assigns; `var` declares.** `newCap := 1` infers the type.
+// `:=` only works inside a function and only when at least one name on the left is
+// new. And an **unused local variable is a compile error**, not a warning -- so is
+// an unused import. Go will refuse to build over what every other language here
+// treats as lint.
+//
+// **There is no ternary.** `cond ? a : b` does not exist and there is no plan to
+// add it. Write the four-line if/else:
+//
+//	newCap := 1
+//	if a.Cap() != 0 {
+//		newCap = a.Cap() * 2
+//	}
+//
+// **`++` and `--` are statements, not expressions.** `a.size++` must stand on its
+// own line. The JS trick `this.get(--this.#size)` has no Go translation -- you
+// decrement first, then read, on two lines. There is also no `--a`, only `a--`.
+//
+// **`for` is the only loop keyword.** `for i := 0; i < n; i++ { }` is the C-style
+// one; `for i := range n { }` counts 0..n-1 (Go 1.22+); `for { }` is `while(true)`.
+//
+// **Braces are mandatory and the opening one must be on the same line.** `if x { }`
+// with no parentheses around `x`; a one-line body still needs braces. Putting `{`
+// on the next line is not a style preference -- the compiler inserts a semicolon at
+// the end of the previous line and the code breaks.
+//
+// **gofmt is not optional.** Tabs, not spaces, and the formatting is decided for
+// you: run `gofmt -w .` (or let the editor do it on save) and never argue with it.
+// `go vet ./...` catches a further layer of real mistakes; run both before the test.
+//
 // The zero value is usable on purpose: `var a DynamicArray` is a valid empty array,
 // because a nil slice has len 0 and appending is never involved. No constructor
 // needed -- another idiom with no C# counterpart.
