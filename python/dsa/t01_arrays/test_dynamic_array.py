@@ -6,7 +6,7 @@ from dsa.t01_arrays.dynamic_array import DynamicArray
 # Delete this decorator when you start implementing. Until then the suite stays
 # green instead of reporting a screenful of failures for a file you have not
 # written yet.
-@unittest.skip("dynamic_array.py is not implemented yet")
+# @unittest.skip("dynamic_array.py is not implemented yet")
 # Mirrors cpp/01-arrays/dynamic-array.test.cpp case for case, so this port has the
 # same target to hit as the C# and C++ ones.
 class DynamicArrayTest(unittest.TestCase):

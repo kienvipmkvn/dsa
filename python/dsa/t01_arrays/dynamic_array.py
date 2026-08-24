@@ -36,6 +36,70 @@ Porting from csharp/Dsa/01-arrays/DynamicArray.cs -- what changes:
   is legal and silently reads from the end rather than raising, so ``at`` has to
   reject ``index < 0`` explicitly -- exactly like the C# version, but for the
   opposite reason (there it would throw on its own, here it would *not*).
+
+Python syntax this file needs, for a C#/Java/JS reader
+------------------------------------------------------
+
+Only what the methods below actually use. Delete this section once it is obvious.
+
+**Blocks are indentation, not braces.** A ``def``/``if``/``for`` line ends in a
+colon and everything indented under it is the body. Four spaces, consistently.
+Unlike the other five languages, getting the indentation wrong changes what the
+code *means* rather than just how it looks -- a ``return`` one level out is a
+different program, not a formatting nit.
+
+**``self`` is explicit and mandatory.** Every method takes the instance as its
+first parameter, and you write ``self._size`` -- never a bare ``_size``. C# and
+Java let you drop ``this``; here dropping ``self`` does not fail loudly, it just
+creates an unrelated local variable, so a missing ``self.`` looks like the value
+"not sticking".
+
+**There is no ``private``.** A single leading underscore (``_data``, ``_grow``)
+is a convention meaning "internal", enforced by nothing. JS ``#data`` genuinely
+cannot be read from outside the class; ``self._data`` can be read by anyone who
+asks. The underscore is a sign, not a lock.
+
+**``@property`` turns a method into an attribute read.** ``capacity`` is written
+with ``def`` but called as ``a.capacity`` -- no parentheses. That is why the test
+says ``a.capacity`` but ``a.is_empty()``: one is a property, one is a plain
+method. Adding parentheses to a property does not error where you wrote it; it
+tries to *call the int that came back* and raises ``TypeError`` instead.
+
+**Dunder ("double underscore") methods hook the built-in syntax.** They are how
+Python spells C#'s ``Count`` and ``this[int]`` indexer::
+
+    def __len__(self)                 makes  len(a)      work
+    def __getitem__(self, index)      makes  a[index]    work
+    def __setitem__(self, index, v)   makes  a[index]=v  work
+
+You never call ``a.__len__()`` yourself -- you write ``len(a)`` and Python routes
+it. Inside the class, ``len(self)`` works too and reads better than
+``self._size`` when you mean "the public count".
+
+**``[0] * n`` is the fixed-size allocation**, the equivalent of ``new int[n]``.
+The repetition copies the *value* n times, which is exactly what you want for
+ints -- but note ``[[]] * 3`` gives you three references to one list, the same
+shared-reference trap that made the JS ``fill()`` bug so confusing.
+
+**``raise`` instead of ``throw``, and no ``new``**::
+
+    raise IndexError("pop from empty array")
+
+**There is no ``++`` or ``--``.** Use ``self._size += 1`` and ``-= 1``. And
+``+=`` is a *statement*, not an expression: JS lets you write
+``this.set(this.#size++, value)`` in one go, Python makes you bump the size on
+its own line, before or after the store as the logic requires.
+
+**The conditional expression reads value-first**, the opposite order to C#::
+
+    new_capacity = 1 if self.capacity == 0 else self.capacity * 2
+    # C#:        var newCapacity = Capacity == 0 ? 1 : Capacity * 2;
+
+**``for i in range(n)``** counts ``0`` to ``n - 1`` -- the direct translation of
+``for (int i = 0; i < n; i++)``. ``range(a, b)`` counts ``a`` to ``b - 1``.
+
+**Type annotations are documentation.** ``index: int`` and ``-> None`` are not
+checked at runtime; Python will happily pass a string. The editor reads them.
 """
 
 
@@ -63,14 +127,21 @@ class DynamicArray:
         """Append `value`, growing the buffer if it is full."""
         # TODO: if self._size == self.capacity, _grow() first, then store into
         # slot self._size and bump the size.
-        raise NotImplementedError("TODO: implement push_back")
+        if len(self) == self.capacity:
+            self._grow()
+        self._data[self._size] = value
+        self._size += 1
 
     def pop_back(self) -> int:
         """Remove and return the last element. Raises IndexError if empty."""
         # TODO: raise IndexError when empty, otherwise shrink the size by one and
         # return the element that was sitting there. Do not shrink the buffer --
         # capacity stays put.
-        raise NotImplementedError("TODO: implement pop_back")
+        if self.is_empty():
+            raise IndexError("pop from empty array")
+        rs = self[self._size - 1]
+        self._size -= 1
+        return rs
 
     def __getitem__(self, index: int) -> int:
         """Fast-path read.
@@ -80,18 +151,20 @@ class DynamicArray:
         than an error, which is exactly the hole `at` closes.
         """
         # TODO: return the slot at `index`.
-        raise NotImplementedError("TODO: implement __getitem__")
+        return self._data[index]
 
     def __setitem__(self, index: int, value: int) -> None:
         # TODO: assign into the slot at `index`.
-        raise NotImplementedError("TODO: implement __setitem__")
+        self._data[index] = value
 
     def at(self, index: int) -> int:
         """Bounds-checked read. Raises IndexError past the end."""
         # TODO: validate against len(self) (not capacity), then reuse __getitem__.
         # Remember index can be negative here, and unlike C++ size_t a negative
         # index will not blow up on its own -- the list would happily wrap it.
-        raise NotImplementedError("TODO: implement at")
+        if index < 0 or index >= len(self):
+            raise IndexError("index out of range")
+        return self[index]
 
     def _grow(self) -> None:
         """Allocate a bigger buffer and copy the live elements into it."""
@@ -99,4 +172,9 @@ class DynamicArray:
         #       allocate [0] * new_capacity -> copy self._size elements across ->
         #       point self._data at the new buffer.
         # The GC reclaims the old buffer; in C++ this is where you delete[] it.
-        raise NotImplementedError("TODO: implement _grow")
+
+        new_capacity = 1 if self.capacity == 0 else self.capacity * 2
+        new_data = [0] * new_capacity
+        for i in range(self._size):
+            new_data[i] = self._data[i]
+        self._data = new_data
