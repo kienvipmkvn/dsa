@@ -178,7 +178,11 @@ func (a *DynamicArray) IsEmpty() bool {
 func (a *DynamicArray) PushBack(value int) {
 	// TODO: if a.size == a.Cap(), grow() first, then store into slot a.size and
 	// bump the size.
-	panic("TODO: implement PushBack")
+	if a.Len() == a.Cap() {
+		a.grow()
+	}
+	a.data[a.size] = value
+	a.size++
 }
 
 // PopBack removes and returns the last element, or ErrEmpty if there is none.
@@ -186,7 +190,12 @@ func (a *DynamicArray) PopBack() (int, error) {
 	// TODO: return 0 and ErrEmpty when empty, otherwise shrink a.size by one and
 	// return the element that was sitting there. Do not reslice or reallocate the
 	// buffer here -- capacity stays put.
-	panic("TODO: implement PopBack")
+	if a.Len() == 0 {
+		return 0, ErrEmpty
+	}
+	rs := a.Get(a.size - 1)
+	a.size--
+	return rs, nil
 }
 
 // Get reads the slot at index. Like the C# indexer it is checked against capacity
@@ -195,20 +204,23 @@ func (a *DynamicArray) PopBack() (int, error) {
 // is the runtime's own slice bounds check doing the work.
 func (a *DynamicArray) Get(index int) int {
 	// TODO: return the slot at index.
-	panic("TODO: implement Get")
+	return a.data[index]
 }
 
 // Set writes value into the slot at index.
 func (a *DynamicArray) Set(index, value int) {
 	// TODO: assign into the slot at index.
-	panic("TODO: implement Set")
+	a.data[index] = value
 }
 
 // At reads the slot at index, returning ErrOutOfRange if it is not a live element.
 func (a *DynamicArray) At(index int) (int, error) {
 	// TODO: validate against a.size (not a.Cap()), then reuse Get.
 	// Remember index can be negative here -- C++ size_t cannot.
-	panic("TODO: implement At")
+	if index < 0 || index >= a.Len() {
+		return 0, ErrOutOfRange
+	}
+	return a.Get(index), nil
 }
 
 // grow allocates a bigger buffer and copies the live elements into it.
@@ -218,5 +230,14 @@ func (a *DynamicArray) grow() {
 	//       the new buffer.
 	// The builtin copy() does the whole loop in one call, but write the loop first --
 	// it is the same loop the C++ version has to write by hand.
-	panic("TODO: implement grow")
+	newCap := 1
+	if a.Cap() != 0 {
+		newCap = 2 * a.Cap()
+	}
+	newArr := make([]int, newCap)
+	// for i := 0; i < a.Len(); i++ {
+	// 	newArr[i] = a.data[i]
+	// }
+	copy(newArr, a.data[:a.size])
+	a.data = newArr
 }

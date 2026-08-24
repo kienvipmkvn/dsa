@@ -10,7 +10,7 @@ import (
 
 // Flip to false when you start implementing. Until then the suite stays green
 // instead of reporting a screenful of failures for a file you have not written yet.
-const skipUntilImplemented = true
+const skipUntilImplemented = false
 
 func skipIfUnimplemented(t *testing.T) {
 	t.Helper()
