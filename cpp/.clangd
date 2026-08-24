@@ -1,0 +1,19 @@
+# clangd normally learns its flags from a build system's compile_commands.json.
+# There is no build system on the C++ side here -- tests are compiled by invoking
+# clang++ directly -- so the flags have to be spelled out instead. Without this file
+# clangd falls back to its defaults and every C++20 construct, plus each
+# `#include "../check.hpp"`, comes back as a red squiggle even though the same file
+# compiles cleanly from the terminal.
+#
+# Keep these in step with the command in README.md:
+#   clang++ -std=c++20 -Wall -Wextra 01-arrays/dynamic-array.test.cpp -o t.exe
+CompileFlags:
+  Add:
+    - -std=c++20
+    - -Wall
+    - -Wextra
+
+Diagnostics:
+  # The .hpp files are headers compiled only through their .test.cpp, so let clangd
+  # analyse a header on its own rather than reporting it as an unused translation unit.
+  UnusedIncludes: Strict

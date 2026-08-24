@@ -112,5 +112,10 @@ then the matching NeetCode section.
 | Node | 22.17.1 ✅ (`node:test` is built in) |
 | Python | 3.13 ✅ (stdlib `unittest`; pytest not installed and not needed) |
 | Java | Corretto 17 ✅ |
-| C++ | **missing** — `winget install LLVM.LLVM` |
-| Go | **missing** — `winget install GoLang.Go` |
+| C++ | clang 22.1.8 ✅ (`winget install MartinStorsjo.LLVM-MinGW.UCRT`) |
+| Go | 1.26.7 ✅ (`winget install GoLang.Go`) |
+
+The C++ toolchain is llvm-mingw, not the plain `LLVM.LLVM` package: bare clang on
+Windows targets the MSVC ABI and needs Visual Studio's C++ workload for its standard
+library headers, which is a multi-GB install this repo has no other use for. llvm-mingw
+ships its own libc++ and linker, so `clang++ -std=c++20` works standalone.

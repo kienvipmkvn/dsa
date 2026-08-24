@@ -15,8 +15,21 @@
   "python.testing.cwd": "${workspaceFolder}/python",
   "python.testing.unittestArgs": ["-s", ".", "-t", ".", "-p", "test_*.py"],
 
+  // C++ -- clangd ships inside the llvm-mingw install and is on PATH, so use that
+  // one rather than letting the extension download its own: a stock clangd targets
+  // the MSVC ABI and would look for standard library headers this toolchain does
+  // not have. Compile flags live in cpp/.clangd, next to the code.
+  "clangd.path": "clangd",
+  "clangd.detectExtensionConflicts": true,
+
   // Go
   "go.toolsManagement.autoUpdate": true,
+  "go.useLanguageServer": true,
+
+  // JS -- no extension needed; VS Code's built-in TypeScript service reads
+  // javascript/jsconfig.json. This surfaces the types it infers on hover.
+  "javascript.inlayHints.parameterNames.enabled": "literals",
+  "javascript.suggest.completeFunctionCalls": true,
 
   "files.exclude": {
     "**/bin": true,

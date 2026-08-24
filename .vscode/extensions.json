@@ -1,10 +1,22 @@
 {
   "recommendations": [
+    // C# -- csharp is the language server and is enough on its own. csdevkit adds
+    // the solution explorer and test UI, and needs VS Code 1.82+ (and a Microsoft
+    // sign-in), so it is listed second rather than as the primary.
+    "ms-dotnettools.csharp",
     "ms-dotnettools.csdevkit",
+
+    // C++ -- clangd rather than ms-vscode.cpptools, because the llvm-mingw install
+    // already bundles a matching clangd binary. Running both at once causes
+    // duplicate diagnostics; pick one.
     "llvm-vs-code-extensions.vscode-clangd",
+
     "ms-python.python",
     "ms-python.vscode-pylance",
     "vscjava.vscode-java-pack",
     "golang.go"
+
+    // JavaScript needs nothing: VS Code's built-in TypeScript service reads
+    // javascript/jsconfig.json and type-checks the .js files from that alone.
   ]
 }

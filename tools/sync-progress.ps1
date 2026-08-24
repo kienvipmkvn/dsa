@@ -37,6 +37,17 @@ $topicTitles = [ordered]@{
 $langs = @('cs', 'cpp', 'py', 'js', 'java', 'go')
 $langHeaders = @{ cs = 'C#'; cpp = 'C++'; py = 'Py'; js = 'JS'; java = 'Java'; go = 'Go' }
 
+# A file existing is not the same as the item being written. Every scaffold from
+# new.ps1 -- and every stubbed method body it grows into -- carries the literal
+# marker `TODO: implement`, so a file still holding one counts as started, not done.
+# Guidance comments phrased any other way ("TODO: validate against Count") are what a
+# half-finished exercise looks like while you work, so they deliberately do not count.
+function Get-ImplementationState([string]$fullPath) {
+    if (-not (Test-Path $fullPath)) { return 'none' }
+    if (Select-String -Path $fullPath -Pattern 'TODO: implement' -SimpleMatch -Quiet) { return 'stub' }
+    return 'done'
+}
+
 function ConvertTo-Pascal([string]$s) {
     ($s.Split('-') | ForEach-Object {
         if ($_.Length -eq 0) { '' } else { $_.Substring(0, 1).ToUpper() + $_.Substring(1) }
@@ -80,12 +91,11 @@ foreach ($topic in $topicTitles.Keys) {
         $marks = @()
         $done = $false
         foreach ($l in $langs) {
-            if (Test-Path (Join-Path $root $paths[$l])) {
-                $marks += 'x'
-                $totals[$l]++
-                $done = $true
+            switch (Get-ImplementationState (Join-Path $root $paths[$l])) {
+                'done' { $marks += 'x'; $totals[$l]++; $done = $true }
+                'stub' { $marks += '~' }
+                default { $marks += ' ' }
             }
-            else { $marks += ' ' }
         }
         if ($done) { $topicDone++; $anyDone++ }
 
@@ -110,6 +120,8 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine("**Implemented: $anyDone / $($items.Count)** (in at least one language)")
 [void]$sb.AppendLine('')
 [void]$sb.AppendLine("Per language: $summary")
+[void]$sb.AppendLine('')
+[void]$sb.AppendLine('`x` implemented and tested &middot; `~` scaffolded, not written yet')
 [void]$sb.AppendLine('')
 [void]$sb.Append($body.ToString())
 
