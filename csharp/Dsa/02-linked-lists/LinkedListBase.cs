@@ -155,7 +155,7 @@ public abstract class LinkedListBase<TNode> : ILinkedList where TNode : ListNode
     /// </summary>
     protected virtual TNode NodeAt(int index)
     {
-        // TODO: implement. Reject index < 0 or index >= Size with
+        // Reject index < 0 or index >= Size with
         // ArgumentOutOfRangeException, then step Next `index` times from Head and
         // return where you land. The walking local has to be TNode? because the
         // compiler cannot know the chain is long enough -- validating first is what
@@ -219,7 +219,7 @@ public abstract class LinkedListBase<TNode> : ILinkedList where TNode : ListNode
     /// </summary>
     public void InsertAt(int index, int value)
     {
-        // TODO: implement. Validate index against 0..Size *inclusive* -- unlike the
+        // Validate index against 0..Size *inclusive* -- unlike the
         // indexer, landing exactly on Size is legal here and means "append". Then
         // pick the node to insert after:
         //     index == 0     -> null   (new head)
@@ -252,7 +252,7 @@ public abstract class LinkedListBase<TNode> : ILinkedList where TNode : ListNode
     /// <summary>Removes the element at <paramref name="index"/> and returns it.</summary>
     public int RemoveAt(int index)
     {
-        // TODO: implement. NodeAt validates the index for you -- on an empty list
+        // NodeAt validates the index for you -- on an empty list
         // every index is out of range, so there is nothing extra to check here.
         // Grab the node, ask PredecessorOf for the one in front of it,
         // UnlinkAfter the pair, drop Size by one, and return the value you read
@@ -268,7 +268,7 @@ public abstract class LinkedListBase<TNode> : ILinkedList where TNode : ListNode
     /// <summary>Position of the first <paramref name="value"/>, or -1 if absent.</summary>
     public int IndexOf(int value)
     {
-        // TODO: implement. Walk from Head counting as you go, return the index of
+        // Walk from Head counting as you go, return the index of
         // the first match, or -1 once you fall off the end.
         var node = Head;
         int i = 0;
@@ -302,7 +302,7 @@ public abstract class LinkedListBase<TNode> : ILinkedList where TNode : ListNode
     /// <summary>Drops every element.</summary>
     public void Clear()
     {
-        // TODO: implement. In C# this is three assignments and the GC reclaims the
+        // In C# this is three assignments and the GC reclaims the
         // orphaned nodes. The C++ version has to walk the chain deleting each node,
         // saving `next` before it frees the node that holds it.
         Head = null;
@@ -313,7 +313,7 @@ public abstract class LinkedListBase<TNode> : ILinkedList where TNode : ListNode
     /// <summary>Copies the values out, head first.</summary>
     public int[] ToArray()
     {
-        // TODO: implement. Size is known up front, so allocate new int[Size] once
+        // Size is known up front, so allocate new int[Size] once
         // and fill it as you walk -- reaching for List<int> here would be leaning on
         // the very structure you are building by hand.
         var rs = new int[Size];

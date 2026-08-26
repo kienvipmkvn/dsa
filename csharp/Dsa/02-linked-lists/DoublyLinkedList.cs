@@ -43,7 +43,7 @@ public sealed class DoublyLinkedList : LinkedListBase<DoublyNode>
     /// </summary>
     protected override void LinkAfter(DoublyNode? previous, DoublyNode fresh)
     {
-        // TODO: implement. The forward half is identical to SinglyLinkedList:
+        // The forward half is identical to SinglyLinkedList:
         //   previous is null -> fresh.Next = Head; Head = fresh;
         //   otherwise        -> fresh.Next = previous.Next; previous.Next = fresh;
         // then the backward half, which is the whole difference:
@@ -81,7 +81,7 @@ public sealed class DoublyLinkedList : LinkedListBase<DoublyNode>
     /// </summary>
     protected override void UnlinkAfter(DoublyNode? previous, DoublyNode node)
     {
-        // TODO: implement. Forward, as in the singly list:
+        // Forward, as in the singly list:
         //   previous is null -> Head = node.Next;  else previous.Next = node.Next;
         // Backward:
         //   node.Next is null -> Tail = previous;  else node.Next.Prev = previous;
@@ -121,7 +121,7 @@ public sealed class DoublyLinkedList : LinkedListBase<DoublyNode>
     /// </summary>
     protected override DoublyNode? PredecessorOf(DoublyNode node, int index)
     {
-        // TODO: implement. Return node.Prev.
+        // Return node.Prev.
         return node.Prev;
     }
 
@@ -130,7 +130,7 @@ public sealed class DoublyLinkedList : LinkedListBase<DoublyNode>
     /// </summary>
     protected override DoublyNode NodeAt(int index)
     {
-        // TODO: implement. Validate against 0..Size-1 as the base does, then:
+        // Validate against 0..Size-1 as the base does, then:
         //   index <= Size / 2 -> walk Next forwards from Head  (index steps)
         //   otherwise         -> walk Prev backwards from Tail (Size - 1 - index steps)
         // Same big-O as the base version, half the steps on average. Worth writing
@@ -163,7 +163,7 @@ public sealed class DoublyLinkedList : LinkedListBase<DoublyNode>
     /// <summary>Reverses the chain in place. O(n) time, O(1) extra space.</summary>
     public override void Reverse()
     {
-        // TODO: implement. With back-pointers there is no need to save `next`
+        // With back-pointers there is no need to save `next`
         // separately -- after the swap it is sitting in Prev:
         //
         //     current = Head
@@ -197,7 +197,7 @@ public sealed class DoublyLinkedList : LinkedListBase<DoublyNode>
     /// </summary>
     public int[] ToArrayReversed()
     {
-        // TODO: implement. Same shape as the inherited ToArray, but start at Tail
+        // Same shape as the inherited ToArray, but start at Tail
         // and follow Prev.
         var rs = new int[Size];
         int i = 0;

@@ -37,7 +37,7 @@ public sealed class SinglyLinkedList : LinkedListBase<SinglyNode>
     /// </summary>
     protected override void LinkAfter(SinglyNode? previous, SinglyNode fresh)
     {
-        // TODO: implement. Two cases, then one shared fix-up:
+        // Two cases, then one shared fix-up:
         //   previous is null -> fresh.Next = Head; Head = fresh;
         //   otherwise        -> fresh.Next = previous.Next; previous.Next = fresh;
         // and afterwards, if fresh.Next is null then fresh is the new Tail.
@@ -62,7 +62,7 @@ public sealed class SinglyLinkedList : LinkedListBase<SinglyNode>
     /// </summary>
     protected override void UnlinkAfter(SinglyNode? previous, SinglyNode node)
     {
-        // TODO: implement. Route the chain around node:
+        // Route the chain around node:
         //   previous is null -> Head = node.Next;
         //   otherwise        -> previous.Next = node.Next;
         // then, if node was the Tail (node.Next is null), previous becomes the new
@@ -88,7 +88,7 @@ public sealed class SinglyLinkedList : LinkedListBase<SinglyNode>
     /// </summary>
     protected override SinglyNode? PredecessorOf(SinglyNode node, int index)
     {
-        // TODO: implement. index == 0 means node is the head, so there is no
+        // index == 0 means node is the head, so there is no
         // predecessor -- return null. Otherwise NodeAt(index - 1) is it.
         if (index == 0)
         {
@@ -101,7 +101,7 @@ public sealed class SinglyLinkedList : LinkedListBase<SinglyNode>
     /// <summary>Reverses the chain in place. O(n) time, O(1) extra space.</summary>
     public override void Reverse()
     {
-        // TODO: implement. The classic three-pointer walk:
+        // The classic three-pointer walk:
         //
         //     previous = null, current = Head
         //     while current is not null:
