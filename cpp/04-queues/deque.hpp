@@ -108,16 +108,17 @@ public:
 
     /// Adds `value` at the back. Amortised O(1).
     void push_back(int value) {
-        // TODO: implement. Identical to CircularQueue::enqueue: grow() if
+        // Identical to CircularQueue::enqueue: grow() if
         // size_ == capacity_, write into (head_ + size_) % capacity_, bump size_.
         // head_ does not move.
-        (void)value; // only while the parameter is unused, so -Wextra stays quiet
-        throw std::logic_error("Deque::push_back");
+        if (size_ == capacity_) grow();
+        data_[(head_ + size_) % capacity_] = value;
+        size_++;
     }
 
     /// Adds `value` at the front. Amortised O(1).
     void push_front(int value) {
-        // TODO: implement. grow() first if size_ == capacity_ -- as with push_back,
+        // grow() first if size_ == capacity_ -- as with push_back,
         // that is also what guarantees capacity_ is non-zero before you touch it.
         //
         // Then move head_ back one slot, wrapping from 0 round to capacity_ - 1.
@@ -128,21 +129,27 @@ public:
         //
         // Order matters and only one order works: move the head first, then write.
         // Writing before moving puts the value in the slot the *old* front occupies.
-        (void)value;
-        throw std::logic_error("Deque::push_front");
+        if (size_ == capacity_) grow();
+        data_[(head_ == 0 ? capacity_ : head_) - 1] = value;
+        head_ = (head_ == 0 ? capacity_ : head_) - 1;
+        size_++;
     }
 
     /// Removes and returns the front element. O(1). Throws std::out_of_range when empty.
     int pop_front() {
-        // TODO: implement. Identical to CircularQueue::dequeue: throw
+        // Identical to CircularQueue::dequeue: throw
         // std::out_of_range when empty, read data_[head_], advance head_ to
         // (head_ + 1) % capacity_, drop size_.
-        throw std::logic_error("Deque::pop_front");
+        if(size_ == 0) throw std::out_of_range("");
+        int rs = data_[head_];
+        head_ = (head_ + 1) % capacity_;
+        size_--;
+        return rs;
     }
 
     /// Removes and returns the back element. O(1). Throws std::out_of_range when empty.
     int pop_back() {
-        // TODO: implement. Throw std::out_of_range when empty -- and do it first,
+        // Throw std::out_of_range when empty -- and do it first,
         // because (head_ + size_ - 1) with size_ == 0 is the unsigned trap again.
         // Otherwise read the last slot, (head_ + size_ - 1) % capacity_, drop size_
         // by one, and return what you read.
@@ -150,20 +157,25 @@ public:
         // head_ is not involved. Shortening the run from the back is entirely a
         // matter of size_, which is the payoff for storing a size instead of a tail
         // index: the back moves for free.
-        throw std::logic_error("Deque::pop_back");
+        if(size_ == 0) throw std::out_of_range("");
+        int rs = data_[(head_ + size_ - 1) % capacity_];
+        size_--;
+        return rs;
     }
 
     /// The front element, without removing it. O(1). Throws std::out_of_range when empty.
     int front() const {
-        // TODO: implement. Emptiness check, then data_[head_].
-        throw std::logic_error("Deque::front");
+        // Emptiness check, then data_[head_].
+        if(size_ == 0) throw std::out_of_range("");
+        return data_[head_];
     }
 
     /// The back element, without removing it. O(1). Throws std::out_of_range when empty.
     int back() const {
-        // TODO: implement. Emptiness check, then the same last-slot index pop_back
+        // Emptiness check, then the same last-slot index pop_back
         // computes, without touching size_.
-        throw std::logic_error("Deque::back");
+        if(size_ == 0) throw std::out_of_range("");
+        return data_[(head_ + size_ - 1) % capacity_];
     }
 
     // ------------------------------------------------------------------
@@ -184,32 +196,38 @@ public:
 
     /// Drops every element. Keeps the buffer.
     void clear() {
-        // TODO: implement. size_ = 0 and head_ = 0, exactly as CircularQueue::clear.
-        throw std::logic_error("Deque::clear");
+        // size_ = 0 and head_ = 0, exactly as CircularQueue::clear.
+        size_ = head_ = 0;
     }
 
     /// The contents, front first.
     std::vector<int> to_vector() const {
-        // TODO: implement. reserve(size_), then data_[(head_ + i) % capacity_] for i
+        // reserve(size_), then data_[(head_ + i) % capacity_] for i
         // from 0 to size_ - 1. The same logical walk as CircularQueue::to_vector -- a
         // deque whose front has wrapped backwards past 0 is no different to read than
         // a queue whose back has wrapped forwards past the end.
-        throw std::logic_error("Deque::to_vector");
+        std::vector<int> rs(size_);
+        for (size_t i = 0; i < size_; i++) {
+            rs[i] = data_[(head_ + i) % capacity_];
+        }
+        return rs;
     }
 
     /// Whether `value` is anywhere in the deque. O(n).
     bool contains(int value) const {
-        // TODO: implement. The same walk, returning true on the first match. Live
+        // The same walk, returning true on the first match. Live
         // range only: pop_back and pop_front both leave their value sitting in a slot
         // that is no longer part of the run.
-        (void)value;
-        throw std::logic_error("Deque::contains");
+        for (size_t i = 0; i < size_; i++) {
+            if (value == data_[(head_ + i) % capacity_]) return true;
+        }
+        return false;
     }
 
 private:
     /// Allocates a bigger buffer, copies the live elements over, frees the old one.
     void grow() {
-        // TODO: implement. Identical to CircularQueue::grow -- 1 when capacity_ is 0,
+        // Identical to CircularQueue::grow -- 1 when capacity_ is 0,
         // otherwise double it; copy in logical order with
         // fresh[i] = data_[(head_ + i) % capacity_]; delete[] the old buffer; update
         // data_ and capacity_; set head_ to 0.
@@ -218,7 +236,20 @@ private:
         // wrapped case far sooner than a queue does: the second push_front into a
         // fresh deque already has the run split across the end of the buffer. If
         // grow() copies slot for slot, this is where it shows.
-        throw std::logic_error("Deque::grow");
+        if (capacity_ == 0){
+            data_ = new int[1];
+            capacity_ = 1;
+        }
+        else{
+            int *newArr = new int[capacity_ * 2];
+            for (size_t i = 0; i < size_; i++) {
+                newArr[i] = data_[(head_ + i) % capacity_];
+            }
+            head_ = 0;
+            delete[] data_;
+            data_ = newArr;
+            capacity_*=2;
+        }
     }
 
     int *data_ = nullptr;

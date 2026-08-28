@@ -80,14 +80,9 @@ public:
 
     ~LinkedQueue() {
         // A destructor must never let an exception escape -- the runtime calls
-        // std::terminate if one does. clear() throws while it is still a stub, hence
-        // the guard. Delete the try/catch once clear() is written; the finished
-        // version cannot throw, and a destructor that silently swallows real errors
-        // is not something to leave lying around.
-        try {
-            clear();
-        } catch (const std::logic_error &) {
-        }
+        // std::terminate if one does, during stack unwinding. The finished clear()
+        // cannot throw, so it is safe to call directly.
+        clear();
     }
 
     // Copying is disabled: the default copy would duplicate head_ and tail_ and hand
@@ -101,7 +96,7 @@ public:
 
     /// Adds `value` at the back. O(1), always -- no grow, no copy, no amortising.
     void enqueue(int value) {
-        // TODO: implement. Allocate a node with `new QueueNode(value)`. Then two
+        // Allocate a node with `new QueueNode(value)`. Then two
         // cases, and they really are two:
         //
         //   empty queue   -- head_ and tail_ both become the new node. There is no
@@ -113,13 +108,21 @@ public:
         // Bump size_ either way. Test the emptiness with head_ (or size_), not with
         // tail_ -- if tail_ has been left dangling by a buggy dequeue, testing it
         // here hides the bug in the one place it would otherwise be obvious.
-        (void)value; // only while the parameter is unused, so -Wextra stays quiet
-        throw std::logic_error("LinkedQueue::enqueue");
+
+        QueueNode *node = new QueueNode(value);
+        if(size_ == 0){
+            head_ = tail_ = node;
+        }
+        else{
+            tail_->next = node;
+            tail_ = node;
+        }
+        size_++;
     }
 
     /// Removes and returns the front element. O(1). Throws std::out_of_range when empty.
     int dequeue() {
-        // TODO: implement. Throw std::out_of_range when empty. Otherwise:
+        // Throw std::out_of_range when empty. Otherwise:
         //
         //   1. remember the node head_ points at, and its value;
         //   2. move head_ to that node's next;
@@ -132,7 +135,14 @@ public:
         // all: there the garbage collector takes the unreferenced node, here you say
         // so. Read the value out before the delete, obviously; reading through a
         // pointer you have just freed is the same bug in miniature.
-        throw std::logic_error("LinkedQueue::dequeue");
+        if (size_ == 0) throw std::out_of_range("");
+        QueueNode *node = head_;
+        head_ = head_->next;
+        if (head_ == nullptr) tail_ = nullptr;
+        size_--;
+        int rs = node->value;
+        delete node;
+        return rs;
     }
 
     /// The front element, without removing it. O(1). Throws std::out_of_range when empty.
@@ -140,15 +150,16 @@ public:
     /// Returns by value rather than by reference, matching CircularQueue so that the
     /// shared contract can treat the two identically.
     int front() const {
-        // TODO: implement. Same emptiness check as dequeue, then return head_->value
+        // Same emptiness check as dequeue, then return head_->value
         // and change nothing. Note it reads head_, not tail_ -- the front is the end
         // things leave from.
-        throw std::logic_error("LinkedQueue::front");
+        if (size_ == 0) throw std::out_of_range("");
+        return head_->value;
     }
 
     /// Drops every element, deleting each node.
     void clear() {
-        // TODO: implement. Walk from head_ to the end, and for each node: remember
+        // Walk from head_ to the end, and for each node: remember
         // next FIRST, then delete the node, then move on to the remembered next.
         // Reading node->next after deleting node is a use-after-free that will
         // usually appear to work.
@@ -160,12 +171,18 @@ public:
         //
         // This is also the loop C# does not have. There, Clear is two assignments and
         // the collector deals with the chain; here nothing else will.
-        throw std::logic_error("LinkedQueue::clear");
+        while (head_ != nullptr){
+            QueueNode *node = head_->next;
+            delete head_;
+            head_ = node;
+        }
+        tail_ = nullptr;
+        size_ = 0;
     }
 
     /// The contents, front first.
     std::vector<int> to_vector() const {
-        // TODO: implement. size_ is known up front, so reserve(size_) once, then walk
+        // size_ is known up front, so reserve(size_) once, then walk
         // from head_ following next, pushing each value. The chain is already in
         // front-to-back order, so this is a straight copy -- the one place
         // LinkedQueue has an easier job than LinkedStack, which had to fill its
@@ -174,15 +191,27 @@ public:
         // Walk until the pointer is null. Do not loop size_ times and trust the
         // count: if the two ever disagree you want the loop that dereferences a null
         // and crashes loudly, not the one that reads whatever it finds.
-        throw std::logic_error("LinkedQueue::to_vector");
+        QueueNode *temp = head_;
+        std::vector<int> rs(size_);
+        int i = 0;
+        while (temp != nullptr){
+            rs[i] = temp->value;
+            temp = temp->next;
+            i++;
+        }
+        return rs;
     }
 
     /// Whether `value` is anywhere in the queue. O(n).
     bool contains(int value) const {
-        // TODO: implement. The same walk, returning true on the first node whose
+        // The same walk, returning true on the first node whose
         // value matches, false when the walk reaches nullptr.
-        (void)value;
-        throw std::logic_error("LinkedQueue::contains");
+        QueueNode *temp = head_;
+        while (temp != nullptr){
+            if(temp->value == value) return true;
+            temp = temp->next;
+        }
+        return false;
     }
 
 private:

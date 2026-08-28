@@ -117,7 +117,7 @@ public:
 
     /// Adds `value` at the back. Amortised O(1).
     void enqueue(int value) {
-        // TODO: implement. If size_ == capacity_, grow() first -- which also covers
+        // If size_ == capacity_, grow() first -- which also covers
         // the fresh-buffer case, so by the time you compute an index capacity_ is at
         // least 1 and the modulo cannot divide by zero. Then write into slot
         // (head_ + size_) % capacity_ and bump size_.
@@ -126,13 +126,14 @@ public:
         // use, so head_ + size_ is the first free slot -- and the modulo is what
         // makes "first free slot" mean anything once the run has passed the end of
         // the buffer. head_ does not move here. Only dequeue moves head_.
-        (void)value; // only while the parameter is unused, so -Wextra stays quiet
-        throw std::logic_error("CircularQueue::enqueue");
+        if (size_ == capacity_) grow();
+        data_[(head_ + size_) % capacity_] = value;
+        size_++;
     }
 
     /// Removes and returns the front element. O(1). Throws std::out_of_range when empty.
     int dequeue() {
-        // TODO: implement. Throw std::out_of_range when empty. Otherwise read
+        // Throw std::out_of_range when empty. Otherwise read
         // data_[head_], advance head_ to (head_ + 1) % capacity_, drop size_ by one,
         // return the value.
         //
@@ -144,7 +145,11 @@ public:
         // some later enqueue wraps around and overwrites it -- harmless for ints, and
         // worth noticing that it would not be harmless for a type with a destructor,
         // which is why std::deque has real work to do at this line and this does not.
-        throw std::logic_error("CircularQueue::dequeue");
+        if (size_ == 0) throw std::out_of_range("");
+        int rs = data_[head_];
+        head_ = (head_ + 1) % capacity_;
+        size_--;
+        return rs;
     }
 
     /// The front element, without removing it. O(1). Throws std::out_of_range when empty.
@@ -154,14 +159,15 @@ public:
     /// valid only until the next grow reallocates it, and all three queues agree on
     /// this so the shared contract can treat them identically.
     int front() const {
-        // TODO: implement. Same emptiness check as dequeue, then return data_[head_]
+        // Same emptiness check as dequeue, then return data_[head_]
         // and change nothing.
-        throw std::logic_error("CircularQueue::front");
+        if (size_ == 0) throw std::out_of_range("");
+        return data_[head_];
     }
 
     /// Drops every element. Keeps the buffer.
     void clear() {
-        // TODO: implement. size_ = 0, and put head_ back to 0 as well.
+        // size_ = 0, and put head_ back to 0 as well.
         //
         // Strictly, leaving head_ where it is would also be correct: an empty ring
         // can start anywhere and the next enqueue would work from there. Resetting is
@@ -170,7 +176,8 @@ public:
         // get wrong.
         //
         // Deliberately not freeing: see the note at the top of the file.
-        throw std::logic_error("CircularQueue::clear");
+        size_ = 0;
+        head_ = 0;
     }
 
     /// The contents, front first: index 0 is the element dequeue would return next,
@@ -178,32 +185,38 @@ public:
     /// will come out in and the order they went in -- a coincidence only a queue
     /// enjoys, since for a stack those two orders were opposites.
     std::vector<int> to_vector() const {
-        // TODO: implement. size_ is known up front, so reserve(size_) once, then walk
+        // size_ is known up front, so reserve(size_) once, then walk
         // logical positions rather than slots: data_[(head_ + i) % capacity_] for i
         // from 0 to size_ - 1.
         //
         // This is the only place the difference between the two orders is visible,
         // and it is the loop the rest of the file is a variation on -- contains walks
         // it looking for a value, grow walks it copying into a bigger buffer.
-        throw std::logic_error("CircularQueue::to_vector");
+        std::vector<int> rs(size_);
+        for (size_t i = 0; i < size_; i++) {
+            rs[i] = data_[(head_ + i) % capacity_];
+        }
+        return rs;
     }
 
     /// Whether `value` is anywhere in the queue. O(n), and not something real queue
     /// code should want -- it is here so the tests can check that clear and dequeue
     /// actually let go of what they claim to.
     bool contains(int value) const {
-        // TODO: implement. The same walk as to_vector, returning true on the first
+        // The same walk as to_vector, returning true on the first
         // match. Live range only: running i from 0 to capacity_ - 1 instead would
         // find values that were dequeued ages ago and are still lying in vacated
         // slots, which is the bug the "dequeued value is gone" case is looking for.
-        (void)value;
-        throw std::logic_error("CircularQueue::contains");
+        for (size_t i = 0; i < size_; i++) {
+            if (value == data_[(head_ + i) % capacity_]) return true;
+        }
+        return false;
     }
 
 private:
     /// Allocates a bigger buffer, copies the live elements over, frees the old one.
     void grow() {
-        // TODO: implement. New capacity is 1 when capacity_ is 0, otherwise
+        // New capacity is 1 when capacity_ is 0, otherwise
         // capacity_ * 2. Allocate it, copy element by element in *logical* order --
         // fresh[i] = data_[(head_ + i) % capacity_] -- then delete[] the old data_,
         // point data_ at the new buffer, update capacity_, and set head_ to 0.
@@ -219,7 +232,20 @@ private:
         // queue is two separate runs in the buffer, so std::copy either preserves the
         // wrong order or turns into two calls with three indices to get right. The
         // element loop is slower and obviously correct. Write that one.
-        throw std::logic_error("CircularQueue::grow");
+        if (capacity_ == 0){
+            data_ = new int[1];
+            capacity_ = 1;
+        }
+        else{
+            int *newArr = new int[capacity_ * 2];
+            for (size_t i = 0; i < size_; i++) {
+                newArr[i] = data_[(head_ + i) % capacity_];
+            }
+            head_ = 0;
+            delete[] data_;
+            data_ = newArr;
+            capacity_*=2;
+        }
     }
 
     int *data_ = nullptr;
