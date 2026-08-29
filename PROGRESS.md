@@ -44,26 +44,26 @@ Per language: C# 9 | C++ 9 | Py 1 | JS 1 | Java 1 | Go 1
 
 | Item | Slug | C# | C++ | Py | JS | Java | Go |
 |---|---|---|---|---|---|---|---|
-| Hash Table (separate chaining) | `hash-table-chaining` |   |   |   |   |   |   |
-| Hash Table (open addressing) | `hash-table-open-addressing` |   |   |   |   |   |   |
-| Hash Set | `hash-set` |   |   |   |   |   |   |
+| Hash Table (separate chaining) | `hash-table-chaining` | ~ | ~ |   |   |   |   |
+| Hash Table (open addressing) | `hash-table-open-addressing` | ~ | ~ |   |   |   |   |
+| Hash Set | `hash-set` | ~ | ~ |   |   |   |   |
 
 ### Trees  (0/5)
 
 | Item | Slug | C# | C++ | Py | JS | Java | Go |
 |---|---|---|---|---|---|---|---|
-| Binary Tree Traversals (pre/in/post/level) | `binary-tree-traversals` |   |   |   |   |   |   |
-| Binary Search Tree | `binary-search-tree` |   |   |   |   |   |   |
-| AVL Tree (self-balancing) | `avl-tree` |   |   |   |   |   |   |
-| Segment Tree (range queries) | `segment-tree` |   |   |   |   |   |   |
-| Fenwick Tree / BIT | `fenwick-tree` |   |   |   |   |   |   |
+| Binary Tree Traversals (pre/in/post/level) | `binary-tree-traversals` | ~ | ~ |   |   |   |   |
+| Binary Search Tree | `binary-search-tree` | ~ | ~ |   |   |   |   |
+| AVL Tree (self-balancing) | `avl-tree` | ~ | ~ |   |   |   |   |
+| Segment Tree (range queries) | `segment-tree` | ~ | ~ |   |   |   |   |
+| Fenwick Tree / BIT | `fenwick-tree` | ~ | ~ |   |   |   |   |
 
 ### Heaps  (0/2)
 
 | Item | Slug | C# | C++ | Py | JS | Java | Go |
 |---|---|---|---|---|---|---|---|
-| Binary Heap (min + max) | `binary-heap` |   |   |   |   |   |   |
-| Priority Queue | `priority-queue` |   |   |   |   |   |   |
+| Binary Heap (min + max) | `binary-heap` | ~ | ~ |   |   |   |   |
+| Priority Queue | `priority-queue` | ~ | ~ |   |   |   |   |
 
 ### Tries  (0/)
 
