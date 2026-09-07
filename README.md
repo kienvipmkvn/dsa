@@ -9,6 +9,9 @@ Primary language: **C#**, migrating to **C++**. Also: JS, Java, Python, Go.
 
 See [PROGRESS.md](PROGRESS.md) for the checklist (regenerate with `.\tools\sync-progress.ps1`).
 
+See [STDLIB.md](STDLIB.md) for the other half of each chapter: what the six languages
+actually ship for the structure you just implemented, and why they disagree about it.
+
 ## Layout
 
 Same language-first shape as the leetcode repo: each language owns its build system,

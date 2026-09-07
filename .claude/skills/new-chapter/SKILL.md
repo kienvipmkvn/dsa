@@ -234,7 +234,15 @@ Then regenerate the checklist and confirm the new rows show `~`:
 .\tools\sync-progress.ps1
 ```
 
-## 7. Report
+## 7. Write the standard-library section
+
+Add this chapter's section to `STDLIB.md`, in catalog order: what each of the six languages
+ships for this structure, how it differs from the version being scaffolded, and why the
+libraries disagree with each other. The house rules for that file are in `CLAUDE.md` under
+"Always compare against the real standard libraries" -- concrete types and internals, the
+disagreements first, and no code that would hand over a `TODO: implement` body.
+
+## 8. Report
 
 State what was created, the design decisions taken and why (especially base class vs
 interface, and what the strengthening hook checks), what was verified, which warnings are

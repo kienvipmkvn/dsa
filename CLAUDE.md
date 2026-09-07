@@ -66,6 +66,43 @@ A scaffolded chapter is *supposed* to fail: C# stubs throw `NotImplementedExcept
 C++ stubs throw `std::logic_error` and the test driver reports which method it stopped
 at. Red is the starting state, not a regression.
 
+## Always compare against the real standard libraries
+
+The user wants to know how each language's standard library implements the structure they
+are working on -- that is the point of the repo being six languages wide. **Volunteer it;
+do not wait to be asked.** Trigger on any of these:
+
+- a chapter is scaffolded or started
+- the user finishes an item, or asks what a structure "really is" / how it is used
+- the user hits a design fork the libraries also faced (prime vs power-of-two buckets,
+  chaining vs open addressing, where to store `size`, when to shrink)
+
+`STDLIB.md` is where it accumulates, one section per topic, in catalog order. Write the
+section when the chapter starts, then keep answering in chat too -- the file is the record,
+not a replacement for saying it out loud.
+
+What makes a section worth reading:
+
+- **Name the concrete type and its actual internals**, not a category. "C# `Dictionary<K,V>`
+  chains through `int` indices into one flat `Entry[]`, so the chain is a linked list that
+  never leaves a single allocation" -- not "C# uses chaining".
+- **Lead with the disagreements.** Six libraries solving one problem differently is the
+  lesson; where they agree, say it once and move on. Explain *why* each side chose what it
+  chose -- the constraint that forced it (C++'s reference-stability guarantee, Java's
+  back-compat, Go's adversarial-key stance), not just the choice.
+- **Say what the library does that the exercise does not** -- hash flooding, randomized
+  iteration, treeified buckets, growth factors, shrink policy, thread-safety, ABI freeze.
+- **Note where a language ships nothing** and what its users reach for instead. That is a
+  real answer, and usually an opinion about the structure.
+- Get the version right or say you are unsure; these change (Go's map became Swiss Tables
+  in 1.24, Python's dict became compact in 3.6). Never invent a number.
+
+**This never turns into the exercise's answer.** Describing that Java's `HashMap` masks with
+a power-of-two capacity is background; writing the resize method the user still has a
+`TODO: implement` on is not, no matter which language it is in. If a library detail would
+hand over the item currently being written, describe the decision and its trade-off and
+leave the code out.
+
 ## Skills
 
 - `/new-chapter` -- scaffold a new topic in C# and C++ (conventions, house style, the
