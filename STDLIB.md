@@ -229,6 +229,32 @@ dictionary to a randomized comparer once any bucket sees 100 collisions; Python 
 their hashes per process; Java treeifies. Every one of these libraries assumes an adversary can
 choose keys. The textbook version you are implementing does not.
 
+**Nobody doubles just because the table is dirty.** Growing and reclaiming are two different
+reasons to rehash, and the libraries that use tombstones keep them apart. CPython triggers a
+resize when *fill* (live plus dummies) passes 2/3, but sizes the new table from `used` alone —
+`GROWTH_RATE` is `used * 3` rounded up to a power of two — so a dict that has been churned into
+mostly tombstones rebuilds at roughly its live size and can come out *smaller* than it went in.
+Abseil's Swiss Tables make the same split explicitly: `rehash_and_grow_if_necessary` checks
+whether live elements occupy less than about 78% of capacity, and if so calls
+`drop_deletes_without_resize` — same array, tombstones swept, no allocation. Growth is the
+fallback, not the reflex.
+
+The reason to care is that tombstone accumulation is driven by *turnover*, not by size. A
+30-entry table that replaces its contents a thousand times generates a thousand tombstones; if
+every reclamation also doubles, capacity tracks total historical inserts instead of live ones.
+
+**Shrinking on delete is a different question, and almost everyone declines.** C#'s
+`Dictionary` has no tombstones to reclaim — a removed entry goes on a free list that the next
+insert pops — but it also never shrinks; `TrimExcess` is manual and exists precisely because
+the table won't do it for you. Java's `HashMap` and C++'s `unordered_map` likewise only ever
+grow (`rehash` is caller-driven). Go's map has never shrunk, before or after Swiss Tables:
+delete every key from a million-entry map and you still hold the buckets. The shared reasoning
+is that shrinking punishes the oscillating workload — fill, drain, fill again — by paying for a
+rebuild twice, and a caller who knows the table is done growing can say so. V8's `Map` is the
+outlier that does compact and shrink its ordered hash table when deleted entries pile up,
+because it has to keep insertion order and therefore cannot reuse holes in place; I'm not
+certain of the current threshold.
+
 **Sets are the same table with the value dropped** in five of the six. Python's `set` is the
 exception worth noting: it is *not* a dict with dummy values — it has its own open-addressing
 implementation tuned for membership tests, probing a few adjacent slots linearly before it

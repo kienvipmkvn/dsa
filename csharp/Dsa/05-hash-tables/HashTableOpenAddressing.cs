@@ -205,50 +205,40 @@ public sealed class HashTableOpenAddressing : IHashTable
     /// </summary>
     public void Put(string key, int value)
     {
-        // TODO: implement. This is the hardest method in the chapter. Read all of it
-        // before writing any of it.
-        //
-        // Grow first: if (_used + 1) / Capacity would exceed MaxLoadFactor, Rehash.
-        // Do it before computing any index, because the rehash changes Capacity and
-        // therefore changes where the key belongs. (Checking _used rather than _count
-        // is what stops tombstones accumulating -- see the top of the file.)
-        //
-        // Then probe from Hashing.BucketOf(key, Capacity), stepping forward one slot
-        // at a time and wrapping with % Capacity, carrying one extra piece of state:
-        // `firstTombstone`, the index of the first Deleted slot seen so far, or -1.
-        //
-        // At each slot:
-        //   Occupied, key matches   the key is already here. Assign Value and return.
-        //                           Do not touch _count or _used -- an overwrite adds
-        //                           nothing -- and do not write into the tombstone you
-        //                           may have passed, or you will have two entries for
-        //                           one key.
-        //   Occupied, key differs   a collision. Keep walking.
-        //   Deleted                 remember the index if this is the first one, then
-        //                           KEEP WALKING. This is the step that is easy to get
-        //                           wrong: stopping here and inserting is correct only
-        //                           if the key is not further along, and you do not
-        //                           know that yet.
-        //   Empty                   the key is definitively not in the table, because
-        //                           a probe sequence never skips an empty slot. Stop.
-        //
-        // On reaching an Empty slot, insert: at firstTombstone if you saw one --
-        // reusing a tombstone is free and keeps the sequence short -- otherwise at the
-        // Empty slot itself. Set State to Occupied, store the key and value, and
-        // increment _count. Increment _used only if you used the Empty slot;
-        // overwriting a tombstone converts a not-free slot into a different kind of
-        // not-free slot, so _used has not changed.
-        //
-        // That last sentence is the one to re-read. _count counts live entries, _used
-        // counts slots that are not Empty, and Tombstones is the difference. If those
-        // three ever disagree the table is lying about how full it is, which is how a
-        // probe loop ends up with nowhere to stop.
-        //
-        // The loop needs no explicit termination guard: the load factor is kept below
-        // 1, so at least one Empty slot always exists and the walk always reaches it.
-        // That is a *correctness* argument, not a performance one, and it is why the
-        // test suite asserts Count < Capacity after every single operation.
-        throw new NotImplementedException();
+        if((_used + 1) > _slots.Length * MaxLoadFactor)
+        {
+            Rehash();
+        }
+
+        var slotIndex = Hashing.BucketOf(key, _slots.Length);
+        var firstTombStone = -1;
+        var index = slotIndex;
+        for(int i = 0; i < _slots.Length; i++)
+        {
+            index = (slotIndex + i) % _slots.Length;
+            if(_slots[index].Key == key && _slots[index].State == SlotState.Occupied)
+            {
+                _slots[index].Value = value;
+                return;
+            }
+            if(_slots[index].State == SlotState.Deleted && firstTombStone == -1)
+            {
+                firstTombStone = index;
+            }
+            if(_slots[index].State == SlotState.Empty)
+            {
+                break;
+            }
+        }
+        if(firstTombStone != -1) index = firstTombStone;
+        _slots[index].Key = key;
+        _slots[index].Value = value;
+        if(_slots[index].State == SlotState.Empty)
+        {
+            _used++;
+        }
+        _slots[index].State = SlotState.Occupied;
+        _count++;
     }
 
     /// <summary>The value stored under <paramref name="key"/>.</summary>
@@ -279,54 +269,38 @@ public sealed class HashTableOpenAddressing : IHashTable
     /// </summary>
     public bool Remove(string key)
     {
-        // TODO: implement. FindIndex the key; if it is not there, return false and
-        // change nothing.
-        //
-        // If it is there: set that slot's State to Deleted, decrement _count, and
-        // return true. Leave _used alone -- the slot is still not Empty, and that is
-        // the entire point of a tombstone.
-        //
-        // Do NOT set State to Empty. Re-read the diagram at the top of the file if
-        // that instruction does not yet feel obviously necessary; the failure it
-        // causes is silent, it affects a completely different key, and it is the
-        // reason this item is in the catalogue separately from the chaining one.
-        //
-        // Clearing Key and Value is optional. It is not required for correctness --
-        // nothing reads a slot that is not Occupied -- but nulling Key does let go of
-        // the string, which in a table of large keys is real memory. Do it, and note
-        // that this is the same argument CircularQueue.Dequeue explicitly declined to
-        // make for ints. References and values differ here.
-        throw new NotImplementedException();
+        int index = FindIndex(key);
+        if(index == -1) return false;
+
+        _slots[index].State = SlotState.Deleted;
+        _slots[index].Key = null;
+        _count--;
+
+        return true;
     }
 
     /// <summary>Drops every entry, tombstones included. Keeps the array.</summary>
     public void Clear()
     {
-        // TODO: implement. Reset every slot to Empty -- not Deleted, Empty; there is
-        // nothing left to probe past -- and set both _count and _used to 0.
-        //
-        // Array.Clear(_slots) does it in one line: it zeroes the whole array, and
-        // SlotState.Empty is deliberately 0 so that a zeroed slot is a valid empty
-        // one. That is also why a freshly allocated Slot[] needs no initialisation
-        // loop, in the constructor or in Rehash.
-        throw new NotImplementedException();
+        _count = 0;
+        _used = 0;
+        for(int i = 0; i < _slots.Length; i++)
+        {
+            _slots[i].State = SlotState.Empty;
+            _slots[i].Key = null;
+        }
     }
 
     /// <summary>Every key, in no particular order.</summary>
     public string[] Keys()
     {
-        // TODO: implement. Allocate string[_count], walk every slot, and take the key
-        // from each one whose State is Occupied.
-        //
-        // Test the State, not the key. `_slots[i].Key is not null` looks equivalent
-        // and is not: a tombstoned slot may still hold its old key, depending on what
-        // Remove chose to do, and this would then report removed keys as live. Two
-        // sources of truth again -- the state field is the one that is authoritative.
-        //
-        // The result array is sized by _count but filled by scanning Capacity slots,
-        // so writing at index i of the loop rather than at a separate output counter
-        // is the mistake to avoid.
-        throw new NotImplementedException();
+        var rs = new string[_count];
+        int index = 0;
+        for(int i = 0; i < _slots.Length; i++)
+        {
+            if(_slots[i].State == SlotState.Occupied) rs[index++] = _slots[i].Key!;
+        }
+        return rs;
     }
 
     /// <summary>
@@ -335,26 +309,13 @@ public sealed class HashTableOpenAddressing : IHashTable
     /// </summary>
     private int FindIndex(string key)
     {
-        // TODO: implement. Probe from Hashing.BucketOf(key, Capacity), stepping
-        // forward and wrapping with % Capacity:
-        //
-        //   Empty                   stop and return -1. An empty slot proves the key
-        //                           is absent, because an insert would have taken this
-        //                           slot rather than walking past it.
-        //   Deleted                 keep walking. The key may be past here.
-        //   Occupied, key matches   return this index.
-        //   Occupied, key differs   keep walking.
-        //
-        // Compare keys with == , which compares contents in C#. See FindNode in the
-        // chaining file for why ReferenceEquals would be wrong.
-        //
-        // As in Put, no explicit loop bound is needed while the load factor stays
-        // below 1 -- there is always an Empty slot to stop at. Writing the loop as
-        // `for (int i = 0; i < Capacity; i++)` over the probe sequence is a reasonable
-        // belt-and-braces choice and costs nothing; writing it as `while (true)` and
-        // relying on the invariant is the version that turns a load-factor bug into a
-        // hang instead of a wrong answer. Pick one deliberately.
-        throw new NotImplementedException();
+        var slot = Hashing.BucketOf(key, _slots.Length);
+        while(_slots[slot].State != SlotState.Empty)
+        {
+            if(_slots[slot].Key == key) return slot;
+            slot = (slot + 1) % _slots.Length;
+        }
+        return -1;
     }
 
     /// <summary>
@@ -362,9 +323,17 @@ public sealed class HashTableOpenAddressing : IHashTable
     /// </summary>
     private void Rehash()
     {
-        // TODO: implement. Keep the old slot array, allocate a new one of twice the
-        // length, point _slots at it, reset _count and _used to 0, then walk the old
-        // array and Put back every slot whose State is Occupied.
+        // Keep the old slot array, size a new one from the number of *live* entries,
+        // point _slots at it, reset _count and _used to 0, then walk the old array and
+        // Put back every slot whose State is Occupied.
+        //
+        // Sizing from _count rather than from the old Capacity is what lets one method
+        // serve both reasons to rehash. A table that tripped the trigger on live
+        // entries has _count near Capacity/2, so the target comes out at twice the old
+        // array -- ordinary growth. A table that tripped it on tombstones has _count
+        // far below that, so the target comes out smaller and the rehash reclaims
+        // without growing. Deriving the new size from the old size can only ever do
+        // the first of those.
         //
         // Skipping the Deleted slots is what reclaims them: nothing carries them over,
         // so the new array starts with none. That is the only way a tombstone is ever
@@ -377,11 +346,28 @@ public sealed class HashTableOpenAddressing : IHashTable
         // Put will build them back up as it goes.
         //
         // The one thing to check: Put grows when the load factor is exceeded, and it
-        // must not do that here. Doubling the array and then inserting _count entries
-        // into it leaves the table at half the old load factor, comfortably under the
+        // must not do that here. Targeting half of MaxLoadFactor leaves the table a
+        // quarter full once the re-insertions finish, comfortably under the
         // threshold, so the recursion cannot happen -- but convince yourself of that
         // rather than taking it on trust, because a Rehash that can call Put that can
         // call Rehash is a stack overflow waiting for the right input.
-        throw new NotImplementedException();
+        var oldSlots = _slots;
+
+        // Room for _count entries at half the threshold load. DefaultCapacity is the
+        // floor, and is also what stops a rehash of an empty table asking for a
+        // zero-length array and then dividing by zero in BucketOf.
+        var newCapacity = Math.Max(DefaultCapacity, (int)(_count / (MaxLoadFactor / 2)));
+
+        _slots = new Slot[newCapacity];
+        _used = 0;
+        _count = 0;
+
+        for (int i = 0; i < oldSlots.Length; i++)
+        {
+            if(oldSlots[i].State == SlotState.Occupied)
+            {
+                Put(oldSlots[i].Key!, oldSlots[i].Value);
+            }
+        }
     }
 }

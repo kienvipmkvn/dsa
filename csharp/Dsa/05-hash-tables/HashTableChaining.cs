@@ -160,10 +160,23 @@ public sealed class HashTableChaining : IHashTable
     /// </summary>
     public int LongestChain
     {
-        // TODO: implement. Walk every bucket, count the nodes in each chain, return
-        // the largest count. O(Capacity + Count), and an empty table has a longest
-        // chain of 0.
-        get => throw new NotImplementedException();
+        get
+        {
+            if (_buckets == null || _buckets.Length == 0) return 0;
+            int longestChain = 0;
+            foreach(Node? bucket in _buckets)
+            {
+                var temp = bucket;
+                var currentChainLength = 0;
+                while (temp != null)
+                {
+                    currentChainLength++;
+                    temp = temp.Next;
+                }
+                if (currentChainLength > longestChain) longestChain = currentChainLength;
+            }
+            return longestChain;
+        }
     }
 
     /// <summary>
@@ -172,24 +185,26 @@ public sealed class HashTableChaining : IHashTable
     /// </summary>
     public void Put(string key, int value)
     {
-        // TODO: implement. Four steps, and the order of the first two matters.
-        //
-        // 1. Look for the key first. If a node with this key already exists, assign
-        //    its Value and return -- do NOT touch _count, and do NOT grow. An
-        //    overwrite is not a new entry. Getting this wrong is the classic bug of
-        //    the method: the table ends up with two nodes claiming the same key.
-        // 2. Only now consider growing. If (_count + 1) would push LoadFactor past
-        //    MaxLoadFactor, call Rehash first -- which changes Capacity, and
-        //    therefore changes which bucket the new key belongs in, so the bucket
-        //    index must be computed after the rehash and not before.
-        // 3. Prepend a new Node to the front of its bucket: the new node's Next is
-        //    the current head, and the bucket then points at the new node. Front, not
-        //    back -- O(1) instead of O(n), and nothing depends on chain order.
-        // 4. Increment _count.
-        //
-        // Note that HashOf does the null check, so a null key throws from step 1
-        // without any explicit guard here.
-        throw new NotImplementedException();
+        var node = FindNode(key);
+        if(node != null)
+        {
+            node.Value = value;
+            return;
+        }
+
+        if (_count + 1 > _buckets.Length * MaxLoadFactor)
+        {
+            Rehash();
+        }
+
+        var index = Hashing.BucketOf(key, _buckets.Length);
+        var bucket = _buckets[index];
+        var newNode = new Node(key, value)
+        {
+            Next = bucket
+        };
+        _buckets[index] = newNode;
+        _count++;
     }
 
     /// <summary>
@@ -231,60 +246,56 @@ public sealed class HashTableChaining : IHashTable
     /// </summary>
     public bool Remove(string key)
     {
-        // TODO: implement. Find the bucket, then walk its chain keeping a reference to
-        // the node *before* the one you are looking at -- the same two-pointer walk
-        // RemoveAt used in chapter 2's singly linked list, and for the same reason: a
-        // singly linked node cannot unlink itself.
-        //
-        // When the key is found, unlink it. Two cases, and forgetting the first is the
-        // classic bug:
-        //   * it is the head of the chain, so `previous` is still null -- point
-        //     _buckets[bucket] at node.Next.
-        //   * it is further along -- point previous.Next at node.Next.
-        //
-        // Then decrement _count and return true. Return false without touching _count
-        // if the walk runs off the end: removing an absent key is a no-op, not an
-        // error, which is why this returns bool rather than throwing.
-        //
-        // Deliberately not shrinking the table. Capacity only ever goes up, for the
-        // same reason every other structure in this repo keeps its buffer: a removal
-        // is very often followed by an insertion, and shrinking at the threshold makes
-        // a table hovering there rehash on every other operation.
-        throw new NotImplementedException();
+        var bucketIndex = Hashing.BucketOf(key, _buckets.Length);
+        var node = _buckets[bucketIndex];
+        if (node == null) return false;
+        if (node.Key == key)
+        {
+            _buckets[bucketIndex] = node.Next;
+            node.Next = null;
+            _count--;
+            return true;
+        }
+        while(node.Next != null)
+        {
+            if (node.Next.Key == key)
+            {
+                var temp = node.Next;
+                node.Next = node.Next.Next;
+                temp.Next = null;
+                _count--;
+                return true;
+            }
+            node = node.Next;
+        }
+        return false;
     }
 
     /// <summary>Drops every entry. Keeps the bucket array.</summary>
     public void Clear()
     {
-        // TODO: implement. Set every bucket to null and _count to 0.
-        //
-        // Nulling the buckets is what lets go of the chains: nothing else references
-        // those nodes, so the garbage collector takes the whole chain with the head.
-        // In C++ this same method has to walk each chain deleting node by node, which
-        // is the clearest single illustration in the repo of what a GC is doing for
-        // you -- compare the two files side by side at this method.
-        //
-        // Array.Clear(_buckets) is the tidy way to write it. Deliberately not
-        // reallocating a smaller array: a Clear is usually followed by a refill.
-        throw new NotImplementedException();
+        for (int i = 0; i < _buckets?.Length; i++)
+        {
+            _buckets[i] = null;
+        }
+        _count = 0;
     }
 
     /// <summary>Every key, in no particular order.</summary>
     public string[] Keys()
     {
-        // TODO: implement. Allocate string[_count], then walk every bucket and every
-        // node in every chain, writing keys into the array as you go.
-        //
-        // Two loops, nested, and the result is O(Capacity + Count) rather than
-        // O(Count) -- a mostly empty table still has to look at every empty bucket to
-        // know it is empty. That is real, and it is why enumerating a hash table that
-        // was once huge and is now nearly empty is slower than it looks.
-        //
-        // The order the keys come out in is whatever the bucket layout happens to
-        // give, which changes on every rehash. Do not sort them here to make it look
-        // tidier: the contract says "no particular order" and the tests sort before
-        // comparing, precisely so that nobody writes code depending on it.
-        throw new NotImplementedException();
+        var rs = new string[_count];
+        var index = 0;
+        for (int i = 0; i < _buckets.Length; i++)
+        {
+            var bucket = _buckets[i];
+            while (bucket != null)
+            {
+                rs[index++] = bucket.Key;
+                bucket = bucket.Next;
+            }
+        }
+        return rs;
     }
 
     /// <summary>
@@ -293,21 +304,14 @@ public sealed class HashTableChaining : IHashTable
     /// </summary>
     private Node? FindNode(string key)
     {
-        // TODO: implement. Compute the bucket with Hashing.BucketOf(key, Capacity),
-        // then walk from _buckets[bucket] following Next until either the key matches
-        // or the chain runs out.
-        //
-        // Compare keys with == (or string.Equals), which compares *contents* in C#.
-        // ReferenceEquals would be wrong: a key read from a file or built by
-        // concatenation is a different object with the same characters, and a table
-        // that cannot find it is useless. ContainsComparesContentsNotReferences is
-        // there to catch it.
-        //
-        // Comparing the hash first and the string only on a hash match is the standard
-        // optimisation -- it turns most chain steps into an int comparison instead of
-        // a string one. It needs the hash cached on the node, which this file does not
-        // do. Worth knowing about, not worth writing yet.
-        throw new NotImplementedException();
+        var bucketIndex = Hashing.BucketOf(key, _buckets.Length);
+        var bucket = _buckets[bucketIndex];
+        while (bucket != null)
+        {
+            if (bucket.Key == key) break;
+            bucket = bucket.Next;
+        }
+        return bucket;
     }
 
     /// <summary>
@@ -315,29 +319,26 @@ public sealed class HashTableChaining : IHashTable
     /// </summary>
     private void Rehash()
     {
-        // TODO: implement. Keep a reference to the old bucket array, allocate a new
-        // one of twice the length, point _buckets at it, then walk every chain of the
-        // old array and re-insert each entry into the new one.
-        //
-        // "Re-insert", not "copy". This is the method's whole lesson: a key's bucket
-        // is BucketOf(key, Capacity), and Capacity has just changed, so nearly every
-        // key belongs somewhere different now. Copying the old array into the new one
-        // slot for slot produces a table where every lookup computes an index nothing
-        // was ever stored at.
-        //
-        // Two ways to do the re-insert, and one of them has a trap:
-        //   * Call Put for each entry. Simple, correct, and does redundant work: Put
-        //     checks for an existing key that cannot possibly be there, and checks the
-        //     load factor on a table that was just resized. It also needs _count reset
-        //     to 0 first or the count doubles.
-        //   * Relink the existing Node objects into the new array. Faster, allocates
-        //     nothing -- and you must capture node.Next *before* overwriting it, or
-        //     you lose the rest of the chain the moment you splice the node in. Write
-        //     this version, carefully: it is the same "save the next pointer before
-        //     you clobber it" discipline chapter 2's Reverse needed.
-        //
-        // Leave _count alone if you relink; it has not changed. The entries are the
-        // same entries in different places.
-        throw new NotImplementedException();
+
+        var oldBuckets = _buckets;
+        var newCapacity = _buckets.Length * 2;
+        _buckets = new Node[newCapacity];
+        foreach (Node? oldBucket in oldBuckets)
+        {
+            var current = oldBucket;
+            while (current != null)
+            {
+                //_count = 0;
+                //Put(temp.Key, temp.Value);
+
+                var next = current.Next;
+
+                var bucketIndex = Hashing.BucketOf(current.Key, newCapacity);
+                current.Next = _buckets[bucketIndex];
+                _buckets[bucketIndex] = current;
+
+                current = next;
+            }
+        }
     }
 }

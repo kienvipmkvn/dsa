@@ -87,29 +87,18 @@ public static class Hashing
     /// </summary>
     public static int HashOf(string key)
     {
-        // TODO: implement. ArgumentNullException on a null key -- see the note in
-        // BucketOf about why this method is the right place to catch it.
-        //
-        // Otherwise: start a uint accumulator at OffsetBasis, then for each char in
-        // the key, XOR the char into the accumulator and multiply by Prime. Wrap the
-        // loop in `unchecked`. Return the accumulator cast back to int.
-        //
-        // Iterate `foreach (char c in key)`. A C# char is 16 bits, not 8, so this is
-        // FNV over UTF-16 code units rather than over bytes -- which is not canonical
-        // FNV and is completely fine for a hash table, because nothing here has to
-        // agree with any other implementation. Consistency within one process is the
-        // only requirement there is.
-        //
-        // The cast back to int is a reinterpretation, not a conversion: an unchecked
-        // (int) cast of a uint above int.MaxValue gives a negative number, and about
-        // half of all keys hash to one. That is expected, and BucketOf is where it is
-        // dealt with. Do not try to fix it here by returning something non-negative
-        // -- throwing away the top bit throws away real information, and the trap in
-        // BucketOf is worth meeting once.
-        //
-        // An empty key is a perfectly good key and must not be special-cased. The
-        // loop simply does not run and the result is OffsetBasis.
-        throw new NotImplementedException();
+
+        if (key == null) throw new ArgumentNullException("key");
+        uint accumulator = OffsetBasis;
+        foreach(char c in key)
+        {
+            unchecked
+            {
+                accumulator = accumulator ^ c;
+                accumulator = accumulator * Prime;
+            }
+        }
+        return (int) accumulator;
     }
 
     /// <summary>
@@ -118,42 +107,7 @@ public static class Hashing
     /// </summary>
     public static int BucketOf(string key, int capacity)
     {
-        // TODO: implement. Take HashOf(key), force it non-negative, and take it
-        // modulo capacity.
-        //
-        // This is a two-line method with a trap in each line.
-        //
-        // **The negative modulo.** In C#, -7 % 8 is -1, not 7. So `HashOf(key) %
-        // capacity` is negative for about half of all keys, and the very first thing
-        // the caller does with it is index an array. This is not a subtle failure --
-        // it is an immediate IndexOutOfRangeException -- but it is a failure that
-        // appears only for some keys, so a table tested with three friendly keys can
-        // look completely finished.
-        //
-        // **Math.Abs is the wrong fix.** Math.Abs(int.MinValue) throws
-        // OverflowException, because there is no positive int with that magnitude.
-        // One key in four billion hits it, which means it will not show up in testing
-        // and will show up in production. The right fix is to mask the sign bit off:
-        //
-        //     (HashOf(key) & 0x7FFFFFFF) % capacity
-        //
-        // That is total, allocation-free, and cannot overflow.
-        //
-        // Note that no test in this repo can catch the Math.Abs version. Finding a key
-        // that hashes to exactly int.MinValue means searching about four billion of
-        // them, so BucketIsAlwaysInRange -- which does prove the sign handling with a
-        // hundred thousand keys -- will pass either way. This is one of the few places
-        // where knowing why the code is right has to substitute for a failing test,
-        // which is worth sitting with: it is what most real code is like.
-        //
-        // **Capacity is never zero** when this is called -- both tables allocate their
-        // buckets in the constructor and grow before filling -- so there is no
-        // divide-by-zero guard here. If you find yourself wanting one, the bug is in
-        // the caller.
-        //
-        // Note that the null check lives in HashOf rather than here, so that both
-        // entry points are covered by one guard. This method has no way to hash a
-        // null key either, so letting it through would only move the crash.
-        throw new NotImplementedException();
+
+        return (HashOf(key) & 0x7FFFFFFF) % capacity;
     }
 }

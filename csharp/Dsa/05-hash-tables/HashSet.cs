@@ -1,4 +1,4 @@
-// Hash Set  [structure]
+﻿// Hash Set  [structure]
 //
 // A collection of strings with no duplicates and no order, answering one question in
 // constant time: have I seen this before?
@@ -117,27 +117,9 @@ public sealed class HashSet
     /// </summary>
     public bool Add(string value)
     {
-        // TODO: implement. The one method where the set differs from the table it is
-        // made of, and the whole difference is in the return value.
-        //
-        // The table's Put says nothing about whether the key was new -- it overwrites
-        // silently, because for a map that is the sensible behaviour. A set has to
-        // report it: `if (set.Add(x))` is how "have I seen this before?" is actually
-        // written, and it is the reason Add returns bool rather than void.
-        //
-        // So: if _entries.ContainsKey(value), return false and change nothing.
-        // Otherwise _entries.Put(value, Present) and return true.
-        //
-        // That is two lookups for one insert, which is a real cost and is what
-        // composition charges you here: a set built *into* the table could report
-        // newness from the single probe it was already doing. The BCL's HashSet<T>.Add
-        // does exactly that. Whether two O(1) lookups or one O(1) lookup matters is a
-        // question about your program, not about the structure -- but know that you
-        // paid it, and know that the fix is to widen the table's contract rather than
-        // to abandon composition.
-        //
-        // A null value throws, from inside HashOf, with no guard needed here.
-        throw new NotImplementedException();
+        if(_entries.ContainsKey(value)) return false;
+        _entries.Put(value, Present);
+        return true;
     }
 
     /// <summary>Whether <paramref name="value"/> is in the set.</summary>
@@ -161,17 +143,14 @@ public sealed class HashSet
     /// </summary>
     public HashSet Union(HashSet other)
     {
-        // TODO: implement. Make a new HashSet, Add everything from this set's
-        // ToArray, Add everything from other's, return it.
-        //
-        // Duplicates need no special handling at all -- adding a value twice is what
-        // Add is defined to cope with, and it returns false the second time. That is
-        // the entire reason this is four lines rather than a merge.
-        //
-        // Throw ArgumentNullException on a null `other`. This is the first method in
-        // the chapter where null is a bad *argument* rather than an unhashable key, so
-        // it is the one place the guard has to be written by hand.
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(other);
+        var arr1 = ToArray();
+        var arr2 = other.ToArray();
+        var capacity = arr1.Length + arr2.Length;
+        var newHashSet = new HashSet(capacity);
+        foreach(var item in arr1) newHashSet.Add(item);
+        foreach(var item in arr2) newHashSet.Add(item);
+        return newHashSet;
     }
 
     /// <summary>
@@ -180,17 +159,17 @@ public sealed class HashSet
     /// </summary>
     public HashSet Intersect(HashSet other)
     {
-        // TODO: implement. Make a new HashSet, then loop over one set's values adding
-        // those the other Contains.
-        //
-        // Which one to loop over is a real choice and worth making deliberately: the
-        // result is the same either way, but the loop runs once per element of
-        // whichever set you walk, so walking the smaller one is strictly less work.
-        // Compare this.Count with other.Count and walk the smaller. It is two extra
-        // lines and it is the difference between O(min) and O(max).
-        //
-        // Null check as in Union.
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(other);
+        var newHashSet = new HashSet();
+        var (smaller, larger) = Count < other.Count ? (this, other) : (other, this);
+        foreach(var item in smaller.ToArray())
+        {
+            if (larger.Contains(item))
+            {
+                newHashSet.Add(item);
+            }
+        }
+        return newHashSet;
     }
 
     /// <summary>
@@ -199,16 +178,12 @@ public sealed class HashSet
     /// </summary>
     public HashSet Except(HashSet other)
     {
-        // TODO: implement. Loop over this set's values, add the ones other does not
-        // contain.
-        //
-        // No choice about which set to walk this time. Except is the only one of the
-        // three that is not symmetric -- a.Except(b) and b.Except(a) are different
-        // sets -- so the loop is over `this` and nothing else will do. Worth pausing
-        // on: the asymmetry is why the parameter is named `other` rather than
-        // something neutral.
-        //
-        // Null check as in Union.
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(other);
+        var newHashSet = new HashSet();
+        foreach(var item in ToArray())
+        {
+            if(!other.Contains(item)) newHashSet.Add(item);
+        }
+        return newHashSet;
     }
 }
