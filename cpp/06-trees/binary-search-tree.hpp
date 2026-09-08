@@ -148,10 +148,8 @@ public:
         // std::terminate -- and destroy() throws while it is still a stub, hence the
         // guard. Delete the try/catch once traversals::destroy is written; the finished
         // version cannot throw.
-        try {
-            traversals::destroy(root_);
-        } catch (const std::logic_error &) {
-        }
+
+        traversals::destroy(root_);
     }
 
     // Copying is disabled: the default copy would duplicate the root pointer and hand two
@@ -199,7 +197,7 @@ public:
 
     /// Whether `value` is in the tree. O(h).
     bool contains(int value) const {
-        // TODO: implement. A loop, not a recursion -- there is nothing to do on the way
+        // A loop, not a recursion -- there is nothing to do on the way
         // back up, so recursing here only costs stack frames, and in C++ those are the
         // frames that run out.
         //
@@ -215,30 +213,46 @@ public:
         // computing an index and this halves a tree by following a pointer -- which is
         // what lets the tree stay sorted through an insert in O(log n) where the array
         // needs O(n) to shift everything along.
-        (void)value;
-        throw std::logic_error("BinarySearchTree::contains");
+        const TreeNode *node = root_;
+        while (node != nullptr) {
+            if(value < node->value) node = node->left;
+            else if (value > node->value) node = node->right;
+            else return true;
+        }
+        return false;
     }
 
     /// The smallest value. Throws std::out_of_range when empty. O(h).
     int min() const {
-        // TODO: implement. Throw std::out_of_range when the tree is empty, then walk
+        // Throw std::out_of_range when the tree is empty, then walk
         // left from the root until left is nullptr and return that node's value.
         //
         // There is nothing to compare: the ordering rule already guarantees the leftmost
         // node is the smallest, which is one of the payoffs for maintaining the rule on
         // every insert.
-        throw std::logic_error("BinarySearchTree::min");
+        if(empty()) throw std::out_of_range("BinarySearchTree::min");
+
+        const TreeNode *node = root_;
+        while (node->left != nullptr) {
+            node = node->left;
+        }
+        return node->value;
     }
 
     /// The largest value. Throws std::out_of_range when empty. O(h).
     int max() const {
-        // TODO: implement. min, mirrored.
-        throw std::logic_error("BinarySearchTree::max");
+        // min, mirrored.
+        if(empty()) throw std::out_of_range("BinarySearchTree::max");
+        const TreeNode *node = root_;
+        while (node->right != nullptr) {
+            node = node->right;
+        }
+        return node->value;
     }
 
     /// Drops every value.
     void clear() {
-        // TODO: implement. traversals::destroy(root_), then root_ = nullptr and
+        // traversals::destroy(root_), then root_ = nullptr and
         // count_ = 0.
         //
         // Two of those three lines have no counterpart in C#, where this method is
@@ -250,7 +264,9 @@ public:
         // nodes but cannot change your pointer, so leaving root_ where it is leaves the
         // tree holding a dangling pointer to freed memory -- and the destructor will then
         // free it a second time.
-        throw std::logic_error("BinarySearchTree::clear");
+        traversals::destroy(root_);
+        root_ = nullptr;
+        count_ = 0;
     }
 
     /// The values in ascending order. O(n).
@@ -285,7 +301,7 @@ protected:
 private:
     /// Inserts into a subtree and returns what that subtree should now be.
     TreeNode *insert_into(TreeNode *node, int value) {
-        // TODO: implement. The recursion the whole file is built on.
+        // The recursion the whole file is built on.
         //
         //   if (node == nullptr):           the value belongs right here
         //       ++count_;
@@ -306,15 +322,30 @@ private:
         // The duplicate case returns *before* update_height and balance, and that is not
         // an optimisation: falling through would call balance on a node whose subtree did
         // not change, which is harmless here and a real bug once rotations exist.
-        (void)node;
-        (void)value;
-        throw std::logic_error("BinarySearchTree::insert_into");
+
+        if (node == nullptr){
+            count_++;
+            return new TreeNode(value);
+        }
+
+        if(value < node->value) {
+            node->left = insert_into(node->left, value);
+        }
+        else if(value > node->value) {
+            node->right = insert_into(node->right, value);
+        }
+        else{
+            return node;
+        }
+
+        update_height(node);
+        return balance(node);
     }
 
     /// Removes from a subtree and returns what that subtree should now be -- which may be
     /// nullptr, and may be a different node than the one passed in.
     TreeNode *remove_from(TreeNode *node, int value) {
-        // TODO: implement. The hard one, and the only method in the chapter that frees
+        // The hard one, and the only method in the chapter that frees
         // memory. Read the three cases at the top of the file first.
         //
         //   if (node == nullptr) return nullptr;              not here
@@ -358,9 +389,45 @@ private:
         //     to_vector against a sorted model after every single removal.
         //   * copying the successor's value but not removing the successor. Leaves a
         //     duplicate, which contains() cannot see and to_vector() can.
-        (void)node;
-        (void)value;
-        throw std::logic_error("BinarySearchTree::remove_from");
+        if (node == nullptr) return nullptr;
+
+        if(value < node->value){
+            node->left = remove_from(node->left, value);
+        }
+        else if(value > node->value){
+            node->right = remove_from(node->right, value);
+        }
+        else{
+            if(node->left == nullptr && node->right == nullptr){
+                --count_;
+                delete node;
+                return nullptr;
+            }
+            else if (node->left != nullptr && node->right == nullptr){
+                --count_;
+                auto child = node->left;
+                delete node;
+                return child;
+            }
+            else if (node->left == nullptr && node->right != nullptr){
+                --count_;
+                auto child = node->right;
+                delete node;
+                return child;
+            }
+            else {
+                auto temp = node->right;
+                while (temp->left != nullptr) {
+                    temp = temp->left;
+                }
+                int newValue = temp->value;
+                node->right = remove_from(node->right, newValue);
+                node->value = newValue;
+            }
+        }
+
+        update_height(node);
+        return balance(node);
     }
 
     std::size_t count_ = 0;

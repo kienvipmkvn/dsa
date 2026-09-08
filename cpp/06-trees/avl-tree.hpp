@@ -131,6 +131,7 @@
 //                                     Same reasoning as C#'s `private static`.
 #pragma once
 
+#include <cstdlib>
 #include <stdexcept>
 
 #include "binary-search-tree.hpp"
@@ -146,7 +147,7 @@ protected:
     /// whose height has already been updated, and returns the node that should sit in its
     /// place.
     TreeNode *balance(TreeNode *node) override {
-        // TODO: implement. The whole class.
+        // The whole class.
         //
         //   const int factor = balance_factor(node);
         //
@@ -174,29 +175,40 @@ protected:
         // means the left subtree is at least two levels taller than the right, so it is
         // at least two levels tall, so it exists. C++ will not warn you either way, which
         // is exactly why the reasoning has to be yours.
-        (void)node;
-        throw std::logic_error("AvlTree::balance");
+        const int bf = balance_factor(node);
+        if(bf > 1){
+            if(balance_factor(node->left) < 0){
+                node->left = rotate_left(node->left);
+            }
+            return rotate_right(node);
+        }
+        else if (bf < -1){
+            if(balance_factor(node->right) > 0){
+                node->right = rotate_right(node->right);
+            }
+            return rotate_left(node);
+        }
+        return node;
     }
 
 private:
     /// How lopsided `node` is: positive when the left side is taller, negative when the
     /// right is, zero when they match. Legal values for a balanced node are -1, 0 and 1.
     static int balance_factor(const TreeNode *node) {
-        // TODO: implement. height_of(node->left) - height_of(node->right), using the
+        // height_of(node->left) - height_of(node->right), using the
         // inherited height_of so that a null child counts as 0.
         //
         // The sign convention is a free choice and the only requirement is that the whole
         // file agrees with it. Left-minus-right is used here because it makes "positive
         // means left-heavy" and the four cases above read in the order they are written.
         // Flip it and every comparison in balance flips too.
-        (void)node;
-        throw std::logic_error("AvlTree::balance_factor");
+        return height_of(node->left) - height_of(node->right);
     }
 
     /// Rotates `y` right and returns the node that takes its place. Requires y->left to
     /// be non-null.
     static TreeNode *rotate_right(TreeNode *y) {
-        // TODO: implement. Five lines, and the last two are ordered.
+        // Five lines, and the last two are ordered.
         //
         //   TreeNode *x = y->left;      (non-null by the caller's precondition)
         //   y->left = x->right;         B changes parent: x's right becomes y's left
@@ -215,21 +227,30 @@ private:
         //
         // Nothing is allocated and nothing is freed. If a `new` or a `delete` appears in
         // this function, something has gone wrong.
-        (void)y;
-        throw std::logic_error("AvlTree::rotate_right");
+        TreeNode *x = y->left;
+        y->left = x->right;
+        x->right = y;
+        update_height(y);
+        update_height(x);
+        return x;
     }
 
     /// Rotates `x` left and returns the node that takes its place. Requires x->right to
     /// be non-null.
     static TreeNode *rotate_left(TreeNode *x) {
-        // TODO: implement. rotate_right with left and right swapped throughout. Write it
+        // rotate_right with left and right swapped throughout. Write it
         // out rather than being clever: the mirror image is easy to read and hard to get
         // subtly wrong, and every attempt to share the two behind a direction flag has
         // been less readable than both.
         //
         // Same ordering rule on the two update_height calls: the descending node first.
-        (void)x;
-        throw std::logic_error("AvlTree::rotate_left");
+        TreeNode *y = x;
+        y = x->right;
+        x->right = y->left;
+        y->left = x;
+        update_height(x);
+        update_height(y);
+        return y;
     }
 };
 

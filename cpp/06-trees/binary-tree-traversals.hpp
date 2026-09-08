@@ -96,6 +96,8 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdlib>
+#include <functional>
 #include <queue>
 #include <stack>
 #include <stdexcept>
@@ -104,10 +106,33 @@
 #include "tree-node.hpp"
 
 namespace dsa::traversals {
+namespace detail {
+inline void pre_order_into(const TreeNode *node, std::vector<int> &out) {
+    if(node == nullptr) return;
+    out.push_back(node->value);
+    pre_order_into(node->left, out);
+    pre_order_into(node->right, out);
+}
+
+inline void in_order_into(const TreeNode *node, std::vector<int> &out) {
+    if(node == nullptr) return;
+    in_order_into(node->left, out);
+    out.push_back(node->value);
+    in_order_into(node->right, out);
+}
+
+inline void post_order_into(const TreeNode *node, std::vector<int> &out) {
+    if(node == nullptr) return;
+    post_order_into(node->left, out);
+    post_order_into(node->right, out);
+    out.push_back(node->value);
+}
+
+}
 
 /// Node, then left subtree, then right subtree.
 inline std::vector<int> pre_order(const TreeNode *root) {
-    // TODO: implement. Allocate a std::vector<int> and call a recursive helper that
+    // Allocate a std::vector<int> and call a recursive helper that
     // appends into it; the helper is where the traversal lives.
     //
     // That split is the shape all three recursive traversals share. Write the helper as
@@ -121,39 +146,42 @@ inline std::vector<int> pre_order(const TreeNode *root) {
     // The null guard at the top is the base case, and putting it there -- rather than
     // checking each child before recursing -- is what makes the other two traversals a
     // reordering of three lines instead of a rewrite.
-    (void)root;
-    throw std::logic_error("traversals::pre_order");
+    std::vector<int> result;
+    detail::pre_order_into(root, result);
+    return result;
 }
 
 /// Left subtree, then node, then right subtree. **On a search tree this is sorted
 /// order**, which most of the rest of the chapter depends on.
 inline std::vector<int> in_order(const TreeNode *root) {
-    // TODO: implement. pre_order with the push_back moved between the two recursive
+    // pre_order with the push_back moved between the two recursive
     // calls. Genuinely that and nothing else.
     //
     // If yours does not come out sorted when given a BinarySearchTree's root, the bug is
     // one of two things and they are easy to tell apart: a traversal fault gives an
     // order that is wrong everywhere, and a tree fault gives an order that is sorted
     // except in one place.
-    (void)root;
-    throw std::logic_error("traversals::in_order");
+    std::vector<int> result;
+    detail::in_order_into(root, result);
+    return result;
 }
 
 /// Left subtree, then right subtree, then node.
 inline std::vector<int> post_order(const TreeNode *root) {
-    // TODO: implement. pre_order with the push_back moved to the end.
+    // pre_order with the push_back moved to the end.
     //
     // Note what this order guarantees: every descendant of a node appears before that
     // node. That is why it is the order you free a tree in -- see destroy below -- the
     // order you evaluate an expression tree in, and the order you compute any
     // "summarise my children" property in.
-    (void)root;
-    throw std::logic_error("traversals::post_order");
+    std::vector<int> result;
+    detail::post_order_into(root, result);
+    return result;
 }
 
 /// Row by row, top to bottom, left to right within each row. Breadth-first.
 inline std::vector<int> level_order(const TreeNode *root) {
-    // TODO: implement. Not a recursion -- a queue.
+    // Not a recursion -- a queue.
     //
     //   if root is nullptr, return an empty vector
     //   std::queue<const TreeNode *> pending; pending.push(root);
@@ -178,14 +206,24 @@ inline std::vector<int> level_order(const TreeNode *root) {
     //
     // Convince yourself the queue is doing the work: nothing here knows anything about
     // levels, yet the output comes out level by level. That falls out of FIFO alone.
-    (void)root;
-    throw std::logic_error("traversals::level_order");
+    std::vector<int> result;
+    if(root == nullptr) return result;
+    std::queue<const TreeNode *> pending;
+    pending.push(root);
+    while(!pending.empty()){
+        const TreeNode *node = pending.front();
+        pending.pop();
+        result.push_back(node->value);
+        if(node->left != nullptr) pending.push(node->left);
+        if(node->right != nullptr) pending.push(node->right);
+    }
+    return result;
 }
 
 /// In-order, written with an explicit stack instead of recursion. Same output as
 /// in_order, always.
 inline std::vector<int> in_order_iterative(const TreeNode *root) {
-    // TODO: implement. The one that repays being written slowly.
+    // The one that repays being written slowly.
     //
     //   std::stack<const TreeNode *> pending;
     //   const TreeNode *current = root;
@@ -208,13 +246,27 @@ inline std::vector<int> in_order_iterative(const TreeNode *root) {
     // reason to bother in C++ is blunt: a std::stack lives on the heap and grows until
     // memory runs out, while the call stack is a fixed megabyte and overflowing it kills
     // the process outright with no exception to catch.
-    (void)root;
-    throw std::logic_error("traversals::in_order_iterative");
+    std::vector<int> result;
+    if(root == nullptr) return result;
+    std::stack<const TreeNode *> pending;
+    const TreeNode* current = root;
+    while(current != nullptr || !pending.empty()){
+        while (current != nullptr) {
+            pending.push(current);
+            current = current->left;
+        }
+        current = pending.top();
+        pending.pop();
+        result.push_back(current->value);
+        current = current->right;
+    }
+
+    return result;
 }
 
 /// The number of levels in the tree. An empty tree is 0, a single node is 1.
 inline int height(const TreeNode *root) {
-    // TODO: implement. Computed by walking, not by reading node->height -- these two
+    // Computed by walking, not by reading node->height -- these two
     // must agree, and this is the one that is definitionally correct.
     //
     //   nullptr    -> 0
@@ -224,25 +276,25 @@ inline int height(const TreeNode *root) {
     // height is a cache maintained by hand on every insert and remove, and a cache needs
     // something to check it against. The contract suite compares them at every node
     // after every operation, which is what catches an update left out of one branch.
-    (void)root;
-    throw std::logic_error("traversals::height");
+    if(root == nullptr) return 0;
+    return 1 + std::max(height(root->left), height(root->right));
 }
 
 /// How many nodes the tree holds.
 inline std::size_t count_nodes(const TreeNode *root) {
-    // TODO: implement. nullptr -> 0, otherwise 1 + count_nodes(left) + count_nodes(right).
+    // nullptr -> 0, otherwise 1 + count_nodes(left) + count_nodes(right).
     //
     // Same job as height for the tree's stored size: the tree keeps a counter and
     // increments it, and this recounts from scratch so the suite can tell whether the
     // counter has drifted.
-    (void)root;
-    throw std::logic_error("traversals::count_nodes");
+    if(root == nullptr) return 0;
+    return 1 + count_nodes(root->left) + count_nodes(root->right);
 }
 
 /// Whether every node's two subtrees differ in height by at most 1 -- the AVL
 /// condition, checked at **every** node rather than only at the root.
 inline bool is_balanced(const TreeNode *root) {
-    // TODO: implement. nullptr -> true, otherwise: both subtrees balanced, AND
+    // nullptr -> true, otherwise: both subtrees balanced, AND
     // |height(left) - height(right)| <= 1.
     //
     // "At every node" is the part that matters. A tree can be within 1 at the root and
@@ -253,8 +305,9 @@ inline bool is_balanced(const TreeNode *root) {
     // Written the obvious way this is O(n^2), because height re-walks each subtree for
     // every node. Fine for a test helper and genuinely not fine in production, which is
     // precisely why AvlTree caches the height on the node instead of recomputing it.
-    (void)root;
-    throw std::logic_error("traversals::is_balanced");
+    if (root == nullptr) return true;
+    return is_balanced(root->left) && is_balanced(root->right)
+    && (abs(height(root->left) - height(root->right)) <= 1);
 }
 
 /// Frees every node of the tree, children first.
@@ -262,7 +315,7 @@ inline bool is_balanced(const TreeNode *root) {
 /// The method with no counterpart in the C# file, and the reason this item comes first
 /// in C++. Called by BinarySearchTree's destructor and by its clear().
 inline void destroy(TreeNode *root) {
-    // TODO: implement. A post-order traversal whose "visit" is a delete:
+    // A post-order traversal whose "visit" is a delete:
     //
     //   if (root == nullptr) return;
     //   destroy(root->left);
@@ -281,8 +334,10 @@ inline void destroy(TreeNode *root) {
     // Note that this takes a non-const TreeNode *, unlike every other function in this
     // file. Everything else here promises not to modify the tree; this one destroys it,
     // and the type says so.
-    (void)root;
-    throw std::logic_error("traversals::destroy");
+    if (root == nullptr) return;
+    destroy(root->left);
+    destroy(root->right);
+    delete root;
 }
 
 } // namespace dsa::traversals
