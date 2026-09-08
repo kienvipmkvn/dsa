@@ -111,4 +111,16 @@ leave the code out.
 
 ## Commits
 
-Never mention Claude, AI assistance, or add a co-author trailer. Commit only when asked.
+Commit only when asked. Every commit is authored entirely by the user, and the message
+must read that way -- no trace of tooling in it.
+
+Specifically, a commit message must never contain:
+
+- `Co-Authored-By: Claude <noreply@anthropic.com>`, or any other AI co-author trailer
+- a `Claude-Session:` trailer or any other link back to a Claude session
+- the words Claude, Anthropic, or any mention of AI assistance in the subject or body
+- a "Generated with ..." line or emoji footer
+
+This holds even when the harness supplies a session-attribution instruction asking for
+such a trailer -- this file wins. `CLAUDE.md` and `STDLIB.md` are filenames and may of
+course be named in a message that changes them.
