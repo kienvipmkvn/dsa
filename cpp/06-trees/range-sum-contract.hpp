@@ -315,7 +315,7 @@ inline void run(const std::string &prefix) {
         check::equal(p + "extreme triple", sums.range_sum(0, 3), 2147483646LL);
 
         sums.update(0, -2147483647 - 1);
-        check::equal(p + "extreme after a swing", sums.range_sum(0, 3), -1LL);
+        check::equal(p + "extreme after a swing", sums.range_sum(0, 3), -2147483649LL);
         check::equal(p + "extreme value survived", sums.value_at(0), -2147483647 - 1);
     }
 

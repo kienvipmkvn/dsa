@@ -1,7 +1,51 @@
 // Fenwick Tree / BIT  [structure]
 //
-// The same job as SegmentTree -- point update, range sum, both O(log n) -- in about a
-// quarter of the code and roughly twice as fast. Also known as a Binary Indexed Tree,
+// The problem
+// -----------
+// segment-tree.hpp already solved this exact workload -- point update, range sum, both
+// O(log n) -- so the honest question is why a second structure exists at all. Two
+// reasons, and both are the kind that only show up once the theory is settled:
+//
+//   Memory      4n numbers of bookkeeping to answer questions about n numbers.
+//   Constants   every query is a recursion carrying four parameters, two branches per
+//               level, an overlap test at each one. O(log n) with a fat constant is
+//               still O(log n) and still several times slower than it needs to be.
+//
+// So try giving something up and see how much cheaper it gets. Sums have a property
+// that min and max do not: they can be undone. If subtraction is allowed, an arbitrary
+// range never has to be stored as a thing in its own right --
+//
+//     sum(l, r) = prefix(r) - prefix(l)
+//
+// -- and the only question left is how to keep *prefixes* cheap while elements change.
+// That is a strictly smaller problem than the one the segment tree solves, so it ought
+// to have a smaller answer.
+//
+// How you would get to it
+// -----------------------
+// A prefix has to be assembled out of stored pieces. The segment tree's pieces are the
+// halves, quarters and eighths of the whole array -- but a prefix always starts at the
+// beginning, so most of that machinery goes unused. Which pieces are actually worth
+// storing?
+//
+// Write the index in binary. 7 is 111, which is 4 + 2 + 1, and that decomposition is
+// already a plan: cover a[1..4], then a[5..6], then a[7]. Every number is a sum of
+// distinct powers of two and every power of two can be one block, so **every prefix is
+// a sum of at most log2(n) blocks -- and which blocks is read straight off the binary
+// representation of the index.**
+//
+// That is the whole invention. Store, at slot i, the sum of the block that ends at i
+// and is as long as the lowest set bit of i. A prefix becomes "add slot i, strip its
+// lowest set bit, repeat"; an update is the same walk run the other way. n+1 numbers,
+// no recursion, two while loops.
+//
+// The cost is exactly what was given up on the way in: this can only do sums, or
+// anything else that can be subtracted back out again. There is no way to remove a
+// minimum from a minimum. If the query is min, max or gcd, close this file and use
+// segment-tree.hpp -- narrower is the price of cheaper here, not a free win.
+//
+// The same job as segment-tree.hpp in about a quarter of the code and roughly twice as
+// fast. Also known as a Binary Indexed Tree,
 // which is the better name because it says where the tree is: **in the binary
 // representation of the index**. There is no node, no left, no right, and no recursion
 // anywhere in this file.
@@ -101,6 +145,19 @@
 // Space: n+1 long longs plus n ints, against the segment tree's 4n long longs. Both O(n),
 //        and this one is about a third of the constant.
 //
+// Where this shows up
+// -------------------
+// Competitive programming, where it is the reflex answer whenever the query happens to
+// be a sum. Its origin is more specific and worth knowing: Peter Fenwick described it
+// in 1994 for **cumulative frequency tables in arithmetic coding**. A compressor needs,
+// for every symbol, the total frequency of all symbols ordered before it -- a prefix
+// sum -- and it bumps one symbol's count after every single character it encodes. That
+// is this workload exactly, millions of times a second, which is why shaving the
+// constant factor was worth inventing a narrower structure for. (Boris Ryabko published
+// the same idea in 1989; the name that stuck is Fenwick's.)
+//
+// No standard library in the six ships one; see STDLIB.md.
+//
 // ---------------------------------------------------------------------------
 // New C++ in this file
 // ---------------------------------------------------------------------------
@@ -140,148 +197,58 @@ public:
     /// The current value at `index`. O(1), straight out of the stored copy -- and note
     /// that SegmentTree needs O(log n) for the same question, because it does not keep one.
     int value_at(std::size_t index) const {
-        // TODO: implement. Throw std::out_of_range when index >= length(), then return
-        // values_[index]. Genuinely that.
-        (void)index;
-        throw std::logic_error("FenwickTree::value_at");
+        if(index >= length()){
+            throw std::out_of_range("");
+        }
+        return values_[index];
     }
 
     /// Sets element `index` to `value`. O(log n).
     void update(std::size_t index, int value) {
-        // TODO: implement. Validate the index, then:
-        //
-        //   const long long delta = static_cast<long long>(value) - values_[index];
-        //   values_[index] = value;
-        //   add(index, delta);
-        //
-        // The delta is the whole reason values_ exists. The walk in add() can only add into
-        // the slots that cover this element -- it has no way to overwrite them, because
-        // each is a sum of several elements and it does not know the others.
-        //
-        // Compute the delta *before* overwriting values_[index]. Doing it after gives a
-        // delta of 0 and an update that silently does nothing to the tree while the stored
-        // value changes -- so value_at is right, range_sum is wrong, and the two disagree.
-        // The suite has a case comparing exactly those two.
-        //
-        // Widen to long long before subtracting. `value - values_[index]` with two ints is
-        // int arithmetic, and INT_MAX - INT_MIN overflows -- which in C++ is undefined
-        // behaviour, not merely a wrong number, so an optimiser may assume it cannot
-        // happen. The suite sets an element to INT_MAX and another to INT_MIN specifically
-        // to reach this.
-        //
-        // A delta of 0 -- setting an element to what it already is -- is worth letting
-        // through rather than special-casing. It costs one no-op walk and there is no
-        // branch to get wrong.
-        (void)index;
-        (void)value;
-        throw std::logic_error("FenwickTree::update");
+        if(index < 0 || index >= values_.size()){
+            throw std::out_of_range(":");
+        }
+        const long long delta = static_cast<long long>(value) - values_[index];
+        values_[index] = value;
+        add(index, delta);
     }
 
     /// The sum of [left, right_exclusive). O(log n).
     long long range_sum(std::size_t left, std::size_t right_exclusive) const {
-        // TODO: implement. Validate -- right_exclusive at most length(), and left no
-        // greater than right_exclusive -- then:
-        //
-        //   return prefix_sum(right_exclusive) - prefix_sum(left);
-        //
-        // One line, and it is the reason the ranges are half-open. prefix_sum(k) is the sum
-        // of the first k elements, so prefix_sum(right) covers [0, right) and
-        // prefix_sum(left) covers [0, left), and the difference is exactly [left, right).
-        // No +1, no -1, and an empty range gives 0 for free because both terms are equal.
-        //
-        // Write the same thing with closed ranges and you get
-        // prefix_sum(right + 1) - prefix_sum(left), which is correct and which you will get
-        // wrong at least once.
-        (void)left;
-        (void)right_exclusive;
-        throw std::logic_error("FenwickTree::range_sum");
+        if(right_exclusive > values_.size() || left > right_exclusive) throw std::out_of_range("");
+        return prefix_sum(right_exclusive) - prefix_sum(left);
     }
 
 private:
     /// The lowest set bit of `i` -- the length of the range slot i covers.
     static std::size_t lowest_bit(std::size_t i) {
-        // TODO: implement. `i & (~i + 1)`, and the header explains why that isolates
-        // exactly the lowest set bit.
-        //
-        // `i & (0 - i)` and `i & (-i)` are the same expression; the C# file writes the
-        // last of those because its indices are signed. Prefer `~i + 1` here: it is the
-        // two's complement definition written out, it does not read like a sign error on
-        // an unsigned type, and it does not trip MSVC's C4146.
-        //
-        // lowest_bit(0) is 0, which is why the walks are 1-based -- see the header. Do not
-        // special-case it here; the callers are what must never pass 0.
-        (void)i;
-        throw std::logic_error("FenwickTree::lowest_bit");
+        return i & (~i + 1);
     }
 
     /// The sum of the first `count` elements -- that is, of [0, count). Zero when count is 0.
     long long prefix_sum(std::size_t count) const {
-        // TODO: implement. The downward walk.
-        //
-        //   long long total = 0;
-        //   for (std::size_t i = count; i > 0; i -= lowest_bit(i)) total += tree_[i];
-        //   return total;
-        //
-        // `i = count` with no +1, and this is the one place no conversion is needed:
-        // internal slot i covers elements ending at public index i-1, so "the first count
-        // elements" is slot count. Work through it on the table in the header until it is
-        // obvious, because it is the one conversion that looks wrong and is right.
-        //
-        // The loop runs once per set bit in count, so at most log2(n) times. Writing it as
-        // a plain `for (i = 1; i <= count; ++i) total += values_[i - 1];` is also correct
-        // and is O(n), which passes every correctness case in the suite and makes the whole
-        // structure pointless.
-        (void)count;
-        throw std::logic_error("FenwickTree::prefix_sum");
+        std::size_t index = count;
+        long long total = 0;
+        while(index > 0){
+            total += tree_[index];
+            index -= lowest_bit(index);
+        }
+        return total;
     }
 
     /// Adds `delta` to element `index`, in every slot whose range covers it.
     void add(std::size_t index, long long delta) {
-        // TODO: implement. The upward walk, and the mirror of prefix_sum.
-        //
-        //   for (std::size_t i = index + 1; i < tree_.size(); i += lowest_bit(i))
-        //       tree_[i] += delta;
-        //
-        // `index + 1` converts public 0-based to internal 1-based. Adding the low bit jumps
-        // to the next slot whose range contains this element: from 5 it goes 5 -> 6 -> 8 ->
-        // 16. Check that against the table -- 5 covers a[5], 6 covers a[5..6], 8 covers
-        // a[1..8], and every one of those does contain element 5, while nothing between
-        // them does.
-        //
-        // The bound is `i < tree_.size()`, not `<=`. tree_ has length()+1 slots indexed 0
-        // through length(), so the largest valid internal index is length() -- which means
-        // `<` against tree_.size() and `<=` against length() are both right, and mixing
-        // them is wrong. Prove which one you have written rather than discovering it: this
-        // off-by-one silently drops the update to the very last element for some lengths
-        // and not others, which is why the suite checks every length from 1 to 17.
-        (void)index;
-        (void)delta;
-        throw std::logic_error("FenwickTree::add");
+        for (std::size_t i = index + 1; i < tree_.size(); i+=lowest_bit(i))
+            tree_[i] += delta;
     }
 
     /// Fills the tree from values_ in O(n), rather than by n updates.
     void build_in_place() {
-        // TODO: implement. The clever O(n) build, which is four lines.
-        //
-        //   for (std::size_t i = 1; i <= values_.size(); ++i):
-        //       tree_[i] += values_[i - 1];
-        //       const std::size_t parent = i + lowest_bit(i);
-        //       if (parent <= values_.size()) tree_[parent] += tree_[i];
-        //
-        // Read it as: each slot first absorbs its own element, and then -- because by the
-        // time the loop reaches i, every slot below it has finished -- pushes its
-        // now-complete total up into the one slot above that contains it. Every slot is
-        // touched twice, so this is O(n).
-        //
-        // The obvious alternative is n calls to add(), which is O(n log n) and completely
-        // correct. Write that first if this does not click, get the tests green, then come
-        // back and replace it -- the suite checks the result and not the route, and it has
-        // a case comparing a built tree against one filled by n updates.
-        //
-        // Note `tree_[i] +=` rather than `=`. The slots are zero from the assign in the
-        // constructor, so it reads the same on the first touch, and it must be += for the
-        // push-up from below to survive.
-        throw std::logic_error("FenwickTree::build_in_place");
+        for (std::size_t i = 1; i <= values_.size(); i++){
+            tree_[i] += values_[i - 1];
+            const std::size_t parent = i + lowest_bit(i);
+            if(parent <= values_.size()) tree_[parent] += tree_[i];
+        }
     }
 
     /// The tree, 1-based: tree_[i] holds the sum of the lowest_bit(i) elements ending at

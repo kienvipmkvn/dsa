@@ -1,19 +1,51 @@
 // Segment Tree (range queries)  [structure]
 //
+// The problem
+// -----------
 // The second half of the trees chapter asks a different question. The first half asked
 // "where is this value?" and answered it by following pointers down a tree. This half
 // asks: **what is the sum of elements 3 through 900 -- and keep answering while I change
-// individual elements.**
+// individual elements.** A scoreboard with a million players is the picture: one score
+// changes, then someone wants a range totalled, over and over.
 //
-// Either half of that is easy alone and the combination is not:
+// Either half of that is easy alone and the combination is not. The two obvious answers
+// fail in mirror-image ways:
 //
-//   A plain array          update O(1), sum O(n).
+//   A plain array          update O(1) -- one assignment. Sum O(n) -- add up 897
+//                          numbers.
 //   A prefix-sum array     sum O(1) -- chapter 1's item -- but update O(n), because
 //                          changing one element changes every prefix after it.
+//
+// One is instant at writing and linear at reading, the other exactly reversed, so a
+// workload doing both is linear either way. That is a property of what is stored, not
+// of how well it is coded.
+//
+// How you would get out of it
+// ---------------------------
+// The prefix-sum array is too rigid because every number in it depends on element 0, so
+// one write invalidates everything after it. Store sums of *smaller* ranges instead,
+// which fewer elements can invalidate.
+//
+// Take the small step first, because it nearly works: cut the array in half and store
+// each half's total. Update fixes one element and one half-total, O(1). A query takes a
+// half-total whenever the range swallows a whole half and otherwise adds elements one at
+// a time -- worst case about n/2. Better, still linear. The idea is right and has not
+// been pushed far enough.
+//
+// So do it again: halve the halves, store their totals, repeat until the pieces are
+// single elements. Then a query needs at most a couple of stored pieces per level
+// (a range that swallows a whole piece takes its total and stops descending), and an
+// element belongs to exactly one piece per level, so an update fixes one number per
+// level. log2(n) levels, so both are O(log n).
 //
 // Both structures in this half get **O(log n) on both**, and they do it the same way: do
 // not store the elements, and do not store the totals. Store partial sums over ranges,
 // arranged so any query is a handful of them and any update touches only a handful.
+//
+// The cost here is about 4n long longs of bookkeeping for n ints, plus a build pass
+// before the first query. If the array is never written to after it is built, do not do
+// any of this -- the prefix-sum array from chapter 1 answers in O(1) and this file is
+// strictly worse. All of it is for the case where the array keeps changing.
 //
 // The one idea here
 // -----------------
@@ -89,6 +121,18 @@
 // worth the extra code: fenwick-tree.hpp does this same job in a quarter of the lines and
 // can only ever do sums, because it relies on being able to *subtract*.
 //
+// Where this shows up
+// -------------------
+// Competitive programming above all: the default answer to any "many queries and many
+// updates on one array" problem, and generalising to min/max/gcd means one structure
+// covers a family of them. Outside that, range aggregation in column-store and
+// time-series databases does the same thing -- a query over a time window assembled from
+// pre-aggregated blocks rather than raw rows -- and interval-overlap queries in
+// computational geometry, which is where the name came from: the usual attribution is
+// Jon Bentley in 1977, for asking which of a set of line *segments* cover a given point.
+//
+// No standard library in the six ships one; STDLIB.md has what they offer instead.
+//
 // ---------------------------------------------------------------------------
 // New C++ in this file
 // ---------------------------------------------------------------------------
@@ -134,39 +178,14 @@ public:
 
     /// The current value at `index`. O(log n). Throws std::out_of_range past the end.
     int value_at(std::size_t index) const {
-        // TODO: implement. Validate the index, then return
-        // static_cast<int>(range_sum(index, index + 1)) -- a range of one element is that
-        // element.
-        //
-        // O(log n) for something an array does in O(1), and worth noticing rather than
-        // fixing: this structure does not keep the elements anywhere. It only stores sums,
-        // and a single element is just the smallest possible range. FenwickTree keeps a
-        // copy of the raw values and answers this in O(1), for reasons that will make
-        // sense when you get there.
-        //
-        // The narrowing cast back to int is safe here and only here: a one-element range
-        // is one int, so it cannot have overflowed.
-        (void)index;
-        throw std::logic_error("SegmentTree::value_at");
+        if(index >= length_) throw std::out_of_range("");
+        return static_cast<int>(range_sum(index, index + 1));
     }
 
     /// Sets element `index` to `value`. O(log n).
     void update(std::size_t index, int value) {
-        // TODO: implement. Throw std::out_of_range when index >= length_, then call
-        // update_at(1, 0, length_, index, value).
-        //
-        // One comparison is enough, unlike the C# version's two: std::size_t is unsigned,
-        // so there is no negative index to reject separately. Same argument as every
-        // earlier chapter.
-        //
-        // Note that this *sets* rather than adds. That matters for the recursion: an add
-        // could push the new value down and fix the ancestors by addition on the way past,
-        // while a set has to reach the leaf before it knows what changed -- which is why
-        // update_at recomputes each ancestor from its children on the way back up rather
-        // than adjusting it by a delta.
-        (void)index;
-        (void)value;
-        throw std::logic_error("SegmentTree::update");
+        if(index >= length_) throw std::out_of_range("");
+        update_at(1, 0, length_, index, value);
     }
 
     /// The sum of [left, right_exclusive). O(log n).
@@ -174,27 +193,8 @@ public:
     /// An empty range -- left equal to right_exclusive -- is 0 and is not an error.
     /// Anything past the end, or with right_exclusive below left, throws std::out_of_range.
     long long range_sum(std::size_t left, std::size_t right_exclusive) const {
-        // TODO: implement. Validate first -- right_exclusive at most length_, and left no
-        // greater than right_exclusive -- then return sum_of(1, 0, length_, left,
-        // right_exclusive).
-        //
-        // Those two checks together also cover left: if left <= right_exclusive <= length_
-        // then left is in range too, so a third comparison would be redundant. Convince
-        // yourself of that rather than adding one.
-        //
-        // left == right_exclusive is legal and must return 0, not throw. An empty range is
-        // a normal answer, and being able to express one is half the reason the ranges
-        // here are half-open. (Half-open also means adjacent ranges chain without an
-        // off-by-one: [a,b) and [b,c) are exactly [a,c). The suite checks that as a
-        // property.)
-        //
-        // Validating in the public method rather than in the recursion is deliberate: the
-        // recursion is called log n times per query and calls itself with ranges it
-        // computed, which are correct by construction. Checking there would be checking
-        // its own arithmetic against itself.
-        (void)left;
-        (void)right_exclusive;
-        throw std::logic_error("SegmentTree::range_sum");
+        if(left > right_exclusive || right_exclusive > length_) throw std::out_of_range("");
+        return sum_of(1, 0, length_, left, right_exclusive);
     }
 
 private:
@@ -202,92 +202,48 @@ private:
     /// `values`.
     void build_from(const std::vector<int> &values, std::size_t node, std::size_t node_left,
                     std::size_t node_right) {
-        // TODO: implement. The base recursion; the other two are variations on it.
-        //
-        //   if (node_right - node_left == 1):        one element
-        //       tree_[node] = values[node_left];
-        //       return;
-        //   mid = (node_left + node_right) / 2;
-        //   build_from(values, 2 * node,     node_left, mid);
-        //   build_from(values, 2 * node + 1, mid,       node_right);
-        //   tree_[node] = tree_[2 * node] + tree_[2 * node + 1];
-        //
-        // The last line is the only line that does arithmetic, and it is the whole
-        // structure: a node's value is its two children's, combined. Everything else is
-        // navigation.
-        //
-        // Splitting at (node_left + node_right) / 2 with half-open ranges gives halves
-        // that touch exactly once and overlap nowhere. With closed ranges you would need
-        // mid and mid+1 and would get it wrong once. This is the half-open convention
-        // paying for itself.
-        //
-        // This is genuinely O(n), not O(n log n): there are at most 2n nodes and each is
-        // visited once. Same argument as the heap's build_from in chapter 7 -- building
-        // bottom-up beats n top-down insertions.
-        (void)values;
-        (void)node;
-        (void)node_left;
-        (void)node_right;
-        throw std::logic_error("SegmentTree::build_from");
+        if(node_left == node_right - 1){
+            tree_[node] = values[node_left];
+        }
+        else{
+            std::size_t mid = (node_left + node_right) / 2;
+            build_from(values, 2 * node, node_left, mid);
+            build_from(values, 2 * node + 1, mid, node_right);
+            tree_[node] = tree_[2 * node] + tree_[2 * node + 1];
+        }
     }
 
     /// Sets the leaf for `index` within the subtree rooted at `node`, and fixes every
     /// ancestor on the way back up.
     void update_at(std::size_t node, std::size_t node_left, std::size_t node_right,
                    std::size_t index, int value) {
-        // TODO: implement. build_from with a decision instead of two recursive calls.
-        //
-        //   if (node_right - node_left == 1): tree_[node] = value; return;
-        //   mid = (node_left + node_right) / 2;
-        //   if (index < mid) recurse left into [node_left, mid)
-        //   else             recurse right into [mid, node_right)
-        //   tree_[node] = tree_[2 * node] + tree_[2 * node + 1];
-        //
-        // One recursive call, not two. The index is in exactly one half, so descending
-        // into both is not merely wasteful -- it writes the wrong leaf.
-        //
-        // The recombination line is identical to build_from's and runs on exactly the
-        // ancestors of the changed leaf, which is exactly the set of nodes whose sum
-        // changed. That is the same "fix things on the way back up" shape as
-        // BinarySearchTree's update_height and AvlTree's balance -- three structures, one
-        // idea.
-        (void)node;
-        (void)node_left;
-        (void)node_right;
-        (void)index;
-        (void)value;
-        throw std::logic_error("SegmentTree::update_at");
+        if(node_left == node_right - 1) tree_[node] = value;
+        else{
+            std::size_t mid = (node_left + node_right) / 2;
+            if(index < mid){
+                update_at(node * 2, node_left, mid, index, value);
+            }
+            else{
+                update_at(node * 2 + 1, mid, node_right, index, value);
+            }
+            tree_[node] = tree_[2 * node] + tree_[2 * node + 1];
+        }
     }
 
     /// The sum of [left, right_exclusive) within the subtree rooted at `node`.
     long long sum_of(std::size_t node, std::size_t node_left, std::size_t node_right,
                      std::size_t left, std::size_t right_exclusive) const {
-        // TODO: implement. The three cases from the header, in this order:
-        //
-        //   no overlap        right_exclusive <= node_left || node_right <= left
-        //                     -> return 0
-        //   total overlap     left <= node_left && node_right <= right_exclusive
-        //                     -> return tree_[node]
-        //   partial overlap   mid = (node_left + node_right) / 2, return the sum of the
-        //                     two recursive calls
-        //
-        // Test them in that order. No-overlap first because the other two assume the
-        // ranges meet; total-overlap second because it is what stops the recursion early,
-        // and a version that checks it last still recurses to the leaves and is O(n).
-        //
-        // The `<=` in "right_exclusive <= node_left" is doing real work: a query ending
-        // exactly where a node begins does not overlap it. Write `<` there and every query
-        // silently includes one element too many.
-        //
-        // No pruning is needed on the recursive calls -- a child that does not overlap
-        // returns 0 from the first case -- so the two calls can be written unconditionally
-        // and added.
-        (void)node;
-        (void)node_left;
-        (void)node_right;
-        (void)left;
-        (void)right_exclusive;
-        throw std::logic_error("SegmentTree::sum_of");
+        if((node_right <= left) || (node_left >= right_exclusive)){
+            return 0;
+        }
+        if(node_left >= left && node_right <= right_exclusive){
+            return tree_[node];
+        }
+        else{
+            std::size_t mid = (node_left + node_right) / 2;
+            return sum_of(node * 2, node_left, mid, left, right_exclusive)
+                 + sum_of(node * 2 + 1, mid, node_right, left, right_exclusive) ;
+        }
     }
 
     /// The tree, indexed from 1. Slot 0 is unused. long long because the internal nodes
