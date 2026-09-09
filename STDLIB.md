@@ -303,6 +303,24 @@ flat array with implicit children (`2i` / `2i+1` for the segment tree, the `i & 
 trick for the Fenwick tree), which is exactly why they are fast: no pointers, no allocation,
 perfect locality. It is the same flat-array-as-tree idea the heap chapter uses.
 
+**But every one of the six ships the *static* half of the problem.** Prefix sums over an
+array that never changes are a one-pass loop, and the libraries all provide it: C++
+`std::partial_sum` (`<numeric>`, since C++98) with `std::inclusive_scan` /
+`std::exclusive_scan` added in C++17 so the operation can be parallelized -- which is why
+they demand associativity where `partial_sum` only demanded a left fold; Java
+`Arrays.parallelPrefix` (Java 8), in place, same associativity requirement for the same
+reason; Python `itertools.accumulate` (3.2, arbitrary binary op since 3.3, `initial=` since
+3.8). C# has no cumulative operator in LINQ at all -- MoreLINQ's `Scan` is what people
+reach for -- and JS and Go have nothing, so a `reduce` pushing into an array, or a loop.
+
+That split is the whole reason this chapter's two structures exist. The libraries answered
+the case where the array is frozen, because it is a loop and it is cheap to ship. Nobody
+answered the case where elements keep changing, because the moment they do, the prefix
+array is O(n) per write and you need a Fenwick tree -- and a Fenwick tree is not a general
+enough thing to standardize. It only works for invertible operations, it wants a fixed
+length, and the people who need it are competitive programmers and codec authors, who
+write their twenty lines and move on.
+
 ## 07-heaps
 
 | | Type | Shape | Notes |
