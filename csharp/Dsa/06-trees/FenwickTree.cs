@@ -1,7 +1,51 @@
 // Fenwick Tree / BIT  [structure]
 //
-// The same job as SegmentTree -- point update, range sum, both O(log n) -- in about a
-// quarter of the code and roughly twice as fast. Also known as a Binary Indexed Tree,
+// The problem
+// -----------
+// SegmentTree already solved this exact workload -- point update, range sum, both
+// O(log n) -- so the honest question is why a second structure exists at all. Two
+// reasons, and both are the kind that only show up once the theory is settled:
+//
+//   Memory      4n numbers of bookkeeping to answer questions about n numbers.
+//   Constants   every query is a recursion carrying four parameters, two branches per
+//               level, an overlap test at each one. O(log n) with a fat constant is
+//               still O(log n) and still several times slower than it needs to be.
+//
+// So try giving something up and see how much cheaper it gets. Sums have a property
+// that min and max do not: they can be undone. If subtraction is allowed, an arbitrary
+// range never has to be stored as a thing in its own right --
+//
+//     sum(l, r) = prefix(r) - prefix(l)
+//
+// -- and the only question left is how to keep *prefixes* cheap while elements change.
+// That is a strictly smaller problem than the one the segment tree solves, so it ought
+// to have a smaller answer.
+//
+// How you would get to it
+// -----------------------
+// A prefix has to be assembled out of stored pieces. The segment tree's pieces are the
+// halves, quarters and eighths of the whole array -- but a prefix always starts at the
+// beginning, so most of that machinery goes unused. Which pieces are actually worth
+// storing?
+//
+// Write the index in binary. 7 is 111, which is 4 + 2 + 1, and that decomposition is
+// already a plan: cover a[1..4], then a[5..6], then a[7]. Every number is a sum of
+// distinct powers of two and every power of two can be one block, so **every prefix is
+// a sum of at most log2(n) blocks -- and which blocks is read straight off the binary
+// representation of the index.**
+//
+// That is the whole invention. Store, at slot i, the sum of the block that ends at i
+// and is as long as the lowest set bit of i. A prefix becomes "add slot i, strip its
+// lowest set bit, repeat"; an update is the same walk run the other way. n+1 numbers,
+// no recursion, two while loops.
+//
+// The cost is exactly what was given up on the way in: this can only do sums, or
+// anything else that can be subtracted back out again. There is no way to remove a
+// minimum from a minimum. If the query is min, max or gcd, close this file and use
+// SegmentTree -- narrower is the price of cheaper here, not a free win.
+//
+// The same job as SegmentTree in about a quarter of the code and roughly twice as fast.
+// Also known as a Binary Indexed Tree,
 // which is the better name because it says where the tree is: **in the binary
 // representation of the index**. There is no node, no left, no right, and no recursion
 // anywhere in this file.
@@ -107,6 +151,19 @@
 //        ValueAt        O(1) -- straight out of _values
 // Space: n+1 longs for the tree plus n ints for the values, against the segment tree's
 //        4n longs. Both O(n), and this one is about a third of the constant.
+//
+// Where this shows up
+// -------------------
+// Competitive programming, where it is the reflex answer whenever the query happens to
+// be a sum. Its origin is more specific and worth knowing: Peter Fenwick described it
+// in 1994 for **cumulative frequency tables in arithmetic coding**. A compressor needs,
+// for every symbol, the total frequency of all symbols ordered before it -- a prefix
+// sum -- and it bumps one symbol's count after every single character it encodes. That
+// is this workload exactly, millions of times a second, which is why shaving the
+// constant factor was worth inventing a narrower structure for. (Boris Ryabko published
+// the same idea in 1989; the name that stuck is Fenwick's.)
+//
+// No standard library in the six ships one; see STDLIB.md.
 //
 // Porting this to C++
 // -------------------

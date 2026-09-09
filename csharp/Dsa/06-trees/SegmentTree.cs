@@ -1,5 +1,55 @@
 // Segment Tree (range queries)  [structure]
 //
+// The problem
+// -----------
+// A scoreboard with a million players. Two things happen to it constantly:
+//
+//     one player's score changes                  a point update
+//     "what do players 3 through 900 total?"      a range query
+//
+// Neither is hard alone. Both at once is, and it is worth seeing exactly why, because
+// the two obvious answers fail in mirror-image ways:
+//
+//   Keep the values in an array.       Update is one assignment, O(1). The query adds
+//                                      up 897 numbers, O(n).
+//   Keep prefix sums instead --        Query is prefix[900] - prefix[3], two reads,
+//   chapter 1's prefix-sum array.      O(1). But changing player 3 shifts every prefix
+//                                      from 3 to the end, O(n).
+//
+// One is instant at writing and linear at reading; the other is exactly reversed. A
+// workload that does both is linear either way, and no amount of tuning fixes that --
+// it is a property of what is being stored, not of how well it is coded.
+//
+// How you would get out of it
+// ---------------------------
+// The prefix-sum array is too rigid because every number in it depends on element 0,
+// so one write invalidates everything downstream. The fix suggests itself: store sums
+// of *smaller* ranges, which fewer elements can invalidate.
+//
+// Take the smallest step first, because it nearly works and it is the natural thought.
+// Cut the array in half and store each half's total. An update fixes one element and
+// one half-total: O(1). A query uses a half-total whenever the range swallows a whole
+// half, and otherwise adds elements one at a time -- so the worst case is about n/2.
+// Better, and still linear. The idea is right and it has not been pushed far enough.
+//
+// So do it again. Halve the halves and store their totals, and again, until the pieces
+// are single elements. Now two things are true at once:
+//
+//   * a query never needs more than a couple of stored pieces per level, because a
+//     range that swallows a whole piece takes its total and stops descending
+//   * an element belongs to exactly one piece per level, so an update fixes exactly
+//     one number per level
+//
+// There are log2(n) levels, so both operations are O(log n). That is the whole
+// structure: the prefix-sum idea applied at every scale at once, instead of only at
+// the scale of "from the start of the array to here".
+//
+// What it costs: roughly 4n numbers of bookkeeping to answer questions about n numbers
+// (see below), plus a build pass before the first query. If the array is never written
+// to after it is built, do not do any of this -- the prefix-sum array from chapter 1 is
+// O(1) per query and this file is strictly worse. Everything here is for the case where
+// the array keeps changing.
+//
 // One idea: **every slot of the tree array stores the sum of a range, and the two
 // slots below it store the sums of that range's two halves.**
 //
@@ -83,6 +133,20 @@
 // works. That is why segment trees are the structure competitive programmers reach for
 // and why they are worth the 80 lines: FenwickTree does this same job in 20 lines and
 // can only ever do sums, because it relies on being able to *subtract*.
+//
+// Where this shows up
+// -------------------
+// Competitive programming above all: it is the default answer to any "many queries and
+// many updates on one array" problem, and because it generalises to min, max and gcd,
+// one structure covers a whole family of them. Outside that, range aggregation in
+// column-store and time-series databases works the same way -- a query over a time
+// window is assembled from pre-aggregated blocks rather than from raw rows -- and
+// interval-overlap queries in computational geometry, which is where the name came
+// from: the usual attribution is Jon Bentley in 1977, for the problem of asking which
+// of a set of line *segments* cover a given point.
+//
+// No standard library in the six ships one; see STDLIB.md for what they offer instead
+// and why a structure with this many variants tends to get written per use.
 //
 // Porting this to C++
 // -------------------

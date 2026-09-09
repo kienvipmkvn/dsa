@@ -54,7 +54,13 @@ nobody collects your garbage. The other four languages come later, one at a time
 
 ## 2. Design the chapter before writing any file
 
-Answer these three questions first. They determine the whole shape:
+Answer these four questions first. They determine the whole shape:
+
+**What breaks without this chapter?** Find the workload that the previous chapters
+handle badly, and the complexity that makes it bad. Every header in the chapter opens
+with it (section 5, "The problem section"), so work it out once here rather than
+improvising it per file. If the honest answer is "nothing, this is just faster", say
+that instead -- it is a real answer and the user would rather hear it than a story.
 
 **What do the items share?** Two possibilities, and picking wrong produces a bad chapter:
 
@@ -169,17 +175,80 @@ textbook. Do not hedge and do not pad.
 **Every implementation file opens with a header comment** containing, in order:
 
 1. `// Title From The Catalog  [structure|algorithm]` -- the kind comes from catalog.txt.
-2. What the structure is, framed as what it *restricts or costs* relative to the previous
+2. **`The problem` -- why this exists at all.** See below; this comes before any
+   description of the structure, and it is the first thing the user reads.
+3. What the structure is, framed as what it *restricts or costs* relative to the previous
    chapter. ("A stack is not a new way of storing things. It is a restriction on ways you
    already have.")
-3. An ASCII diagram of the actual memory layout, with the pointers or indices named the
+4. An ASCII diagram of the actual memory layout, with the pointers or indices named the
    way the fields are named.
-4. What the design buys and what it costs, concretely, in the terms the tests measure.
-5. The classic bug this structure is prone to, and which test catches it.
-6. A `Time:` / `Space:` block, per operation, using the real method names.
-7. For the C# file: a short "what changes when you port this to C++" list, when the
+5. What the design buys and what it costs, concretely, in the terms the tests measure.
+6. The classic bug this structure is prone to, and which test catches it.
+7. A `Time:` / `Space:` block, per operation, using the real method names.
+8. **`Where this shows up`** -- one short block, near the end. See below.
+9. For the C# file: a short "what changes when you port this to C++" list, when the
    chapter has porting hazards worth naming. For the C++ file: a "new C++ syntax in this
    file" list, when the chapter introduces any.
+
+### The problem section
+
+The user's standing complaint is that a structure arrives already invented: the file says
+what it *is* before saying what it is *for*, so it reads as arbitrary. Fix that in every
+implementation file. Open with the need, not the answer, and walk to the answer in four
+beats, in this order, in about 15 to 30 lines:
+
+**1. The task, as a workload.** State the thing someone actually needed to do, in the
+concrete, before any structure existed to do it. "Keep answering the sum of elements 3
+through 900 while individual elements keep changing" -- not "supports range queries".
+A workload has two halves that fight each other; a definition does not, which is exactly
+why the definition explains nothing.
+
+**2. What you would try first, and where it breaks.** Name the one or two obvious
+approaches -- almost always a plain array, or a structure from an earlier chapter -- and
+give the complexity that kills each on that workload. This is the load-bearing beat. A
+structure looks arbitrary precisely as long as the reader has not felt the cheap answer
+fail, and this is also where the chapter earns its place in the study order: the thing
+that breaks is usually the thing the user implemented two chapters ago.
+
+**3. The observation that cracks it.** One or two sentences, stated so the user could
+plausibly have arrived at it themselves. It is the *reason the mechanism is possible*,
+not the mechanism. "Any range is a handful of ranges you have already added up" is the
+observation; "node i's children are 2i and 2i+1" is the mechanism and belongs further
+down. Where the leap is genuinely large, show the intermediate idea that fails --
+"halve the array, cache each half's sum, now a query is at worst n/2 additions" -- and
+then the step that finishes it. Recursing on a half-good idea is how most of these were
+actually invented, and it is much more useful than a finished structure handed over.
+
+**4. What it costs.** Nothing is free. Memory (4n longs to answer questions about n
+ints), a build step, a lost operation (a heap cannot search), a restriction (only
+associative operations, only invertible ones), an invariant that must now be maintained
+on every write. Name it, and say when the trade is not worth taking -- "if the array
+never changes, stop at the prefix-sum array from chapter 1; this whole file is for the
+case where it does."
+
+Then the structure follows and the reader has somewhere to put it.
+
+### Where this shows up
+
+One short block, three to six lines, near the end of the header, before the porting
+notes. Two things go in it:
+
+- **Real uses, named concretely.** "Undo stacks, the call stack, and every recursive
+  algorithm's implicit state" -- not "widely used in computer science". If the user has
+  already met it in a language's standard library, say which type, and cross-reference
+  `STDLIB.md` rather than repeating that file here.
+- **Where it came from**, one line, *only when you actually know*: who described it,
+  roughly when, and what they needed it for (Fenwick's 1994 paper was about cumulative
+  frequency tables for arithmetic coding). Provenance makes a structure feel like
+  something a person invented for a reason. **Never invent a name, a year, or a paper.**
+  Omit the line, or write "the usual attribution is X, though the idea predates it", if
+  you are unsure. A confident wrong citation is worse than nothing here, and the user
+  cannot easily tell it is wrong.
+
+Both of these sections are motivation and history, so the rule from
+`CLAUDE.md`'s standard-library section applies unchanged: they explain why the code
+exists, and they never contain the code. If a sentence about the origin would hand over
+a `TODO: implement` body, cut it back to the decision and its trade-off.
 
 **Naming.** C#: `PascalCase` members, `_camelCase` private fields, `sealed` on concrete
 classes, `///` XML docs on public members. C++: `snake_case` members, `trailing_`

@@ -11,6 +11,19 @@ Literal shapes to copy. Placeholders: `Thing` / `thing` (the item), `TopicPascal
 ```csharp
 // Title From The Catalog  [structure]
 //
+// The problem
+// -----------
+// <the workload, stated concretely: the two things someone needs to do at once>
+//
+// <what you would reach for first, and the complexity that kills it on that workload.
+// Name the earlier chapter it comes from.>
+//
+// <the observation that cracks it -- the reason a better answer is possible, not the
+// mechanism. Show the half-good intermediate idea when the leap is a large one.>
+//
+// <what it costs: memory, a build step, a lost operation, a restriction. And when the
+// trade is not worth taking.>
+//
 // <what it is, framed against the previous chapter's structure>
 //
 //     <ASCII diagram of the layout, fields named as they are named below>
@@ -20,6 +33,13 @@ Literal shapes to copy. Placeholders: `Thing` / `thing` (the item), `TopicPascal
 // Time:  Push / Pop / Peek   O(1)
 //        ToArray / Contains  O(n)
 // Space: O(n), <what per element>
+//
+// Where this shows up
+// -------------------
+// <two or three named real uses -- systems, problem families, the standard-library type
+// the user has already used. Cross-reference STDLIB.md rather than repeating it.>
+// <one line of provenance -- who described it, roughly when, and what for -- ONLY if
+// actually known. Omit it rather than guessing a name or a year.>
 
 namespace Dsa.TopicPascal;
 
@@ -231,7 +251,8 @@ expected first.
 ```cpp
 // Title From The Catalog  [structure]
 //
-// <same header content as the C# file, plus:>
+// <same header content as the C# file -- including `The problem` first and
+// `Where this shows up` near the end -- plus:>
 //
 // ---------------------------------------------------------------------------
 // New C++ syntax in this file, if you are arriving from <the previous chapter>
