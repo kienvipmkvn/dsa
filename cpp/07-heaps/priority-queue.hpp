@@ -112,6 +112,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <utility>
 
 namespace dsa {
 
@@ -127,22 +129,25 @@ public:
     /// Queues `value` at `priority`. Lower priorities are served first; equal
     /// priorities are served in arrival order. O(log n).
     void enqueue(const std::string &value, int priority) {
-        // TODO: implement. push_back an Entry -- priority as given, sequence taken
+        // push_back an Entry -- priority as given, sequence taken
         // from next_sequence_++ (post-increment, so the first item ever queued is #0),
         // value as given -- then sift_up from entries_.size() - 1.
         //
         // Same shape as BinaryHeap::push. The one line that is not is the stamp, and
         // it must be taken here, at the moment of arrival. Anywhere else and it is not
         // recording what it claims to record.
-        (void)value;
-        (void)priority;
-        throw std::logic_error("PriorityQueue::enqueue");
+        Entry t;
+        t.priority = priority;
+        t.value = value;
+        t.sequence = next_sequence_++;
+        entries_.push_back(t);
+        sift_up(size() - 1);
     }
 
     /// Removes and returns the payload of the most urgent item. O(log n). Throws
     /// std::out_of_range when empty.
     std::string dequeue() {
-        // TODO: implement. Throw std::out_of_range when empty. Otherwise take a copy
+        // Throw std::out_of_range when empty. Otherwise take a copy
         // of entries_[0].value -- a copy, not a reference, because the entry it lives
         // in is about to be overwritten and then destroyed -- move entries_.back()
         // into entries_[0], pop_back(), sift_down(0), and return the copy.
@@ -155,7 +160,12 @@ public:
         // been assigned over, and returning it hands back the wrong payload -- or
         // worse, if the vector reallocates. C# has no version of this mistake,
         // because a string variable there is a reference to an immutable object.
-        throw std::logic_error("PriorityQueue::dequeue");
+        if(size() == 0) throw std::out_of_range("");
+        std::string top = entries_[0].value;
+        entries_[0] = std::move(entries_.back());
+        entries_.pop_back();
+        sift_down(0);
+        return top;
     }
 
     /// The payload of the most urgent item, without removing it. O(1).
@@ -163,8 +173,9 @@ public:
     /// Returns by value, like every accessor since chapter 3: a reference into a
     /// vector stays valid only until the next enqueue reallocates it.
     std::string top() const {
-        // TODO: implement. Emptiness check, then entries_[0].value.
-        throw std::logic_error("PriorityQueue::top");
+        // Emptiness check, then entries_[0].value.
+        if(size() == 0) throw std::out_of_range("");
+        return entries_[0].value;
     }
 
     /// The priority of the most urgent item, without removing it. O(1).
@@ -173,8 +184,9 @@ public:
     /// its whole life asking "how far is the nearest unvisited node?" without caring
     /// which node that is.
     int top_priority() const {
-        // TODO: implement. Emptiness check, then entries_[0].priority.
-        throw std::logic_error("PriorityQueue::top_priority");
+        // Emptiness check, then entries_[0].priority.
+        if(size() == 0) throw std::out_of_range("");
+        return entries_[0].priority;
     }
 
     /// Drops every queued item.
@@ -199,7 +211,7 @@ public:
     /// visible from the tree at all. Costs O(n log n) and allocates; it exists for the
     /// tests and for debugging, not for production code.
     std::vector<std::string> to_vector() const {
-        // TODO: implement. Copy entries_ into a local vector, sort that copy into
+        // Copy entries_ into a local vector, sort that copy into
         // dequeue order, and build a vector<std::string> of the values.
         //
         // Sorting a copy is the point: sorting entries_ in place would also work,
@@ -214,13 +226,21 @@ public:
         // gives it; if the sorted result ever ties, one of the two fields is not being
         // consulted. (std::stable_sort would paper over exactly that bug, so use
         // std::sort here on purpose.)
-        throw std::logic_error("PriorityQueue::to_vector");
+        std::vector<Entry> temp = entries_;
+        std::sort(temp.begin(), temp.end(), [](const Entry &a, const Entry &b){
+            return precedes(a, b);
+        });
+        std::vector<std::string> rs;
+        for(std::size_t i = 0; i < size(); i++){
+            rs.push_back(temp[i].value);
+        }
+        return rs;
     }
 
     /// Whether `value` is queued. O(n), for the reason given in binary-heap.hpp: a
     /// heap can prune nothing.
     bool contains(const std::string &value) const {
-        // TODO: implement. A straight scan of entries_ comparing the value field.
+        // A straight scan of entries_ comparing the value field.
         //
         // Priorities are not consulted at all. A heap ordered by priority tells you
         // nothing about where a given payload is, so this is a plain linear search --
@@ -228,8 +248,10 @@ public:
         // payload to index and updates it inside the sift loops. That is how a
         // decrease-key operation is built, and it is the reason production Dijkstra
         // implementations look more complicated than the textbook.
-        (void)value;
-        throw std::logic_error("PriorityQueue::contains");
+        for(std::size_t i = 0; i < size(); i++){
+            if(entries_[i].value == value) return true;
+        }
+        return false;
     }
 
 private:
@@ -243,7 +265,7 @@ private:
     /// Whether `above` may sit directly above `below`. The whole ordering policy of
     /// the class, in one function.
     static bool precedes(const Entry &above, const Entry &below) {
-        // TODO: implement. If the priorities differ, the smaller one wins. If they are
+        // If the priorities differ, the smaller one wins. If they are
         // equal, the smaller sequence wins -- the item that arrived first.
         //
         // Unlike BinaryHeap's comparison, this one may use strict <. Two entries can
@@ -255,27 +277,34 @@ private:
         // undefined behaviour in C++, INT_MIN - 1 overflows, and an optimiser is
         // allowed to assume that never happens -- so the resulting bug can survive a
         // debug build and appear only under -O2.
-        (void)above;
-        (void)below;
-        throw std::logic_error("PriorityQueue::precedes");
+        if (above.priority != below.priority) return above.priority < below.priority;
+        else return above.sequence < below.sequence;
     }
 
     /// Moves the entry at `index` up to where it belongs.
     void sift_up(std::size_t index) {
-        // TODO: implement. Identical to BinaryHeap::sift_up with Entry in place of int
+        // Identical to BinaryHeap::sift_up with Entry in place of int
         // and the static precedes above: while index > 0, parent = (index - 1) / 2,
         // stop once precedes(entries_[parent], entries_[index]), otherwise std::swap
         // and continue from parent.
         //
         // The `index > 0` test still has to come before the subtraction. std::size_t
         // is unsigned here too, and (0 - 1) / 2 is still nine quintillion.
-        (void)index;
-        throw std::logic_error("PriorityQueue::sift_up");
+        while (index > 0) {
+            std::size_t parent = (index - 1) / 2;
+            if(precedes(entries_[index], entries_[parent])){
+                std::swap(entries_[index], entries_[parent]);
+            }
+            else{
+                break;
+            }
+            index = parent;
+        }
     }
 
     /// Moves the entry at `index` down to where it belongs.
     void sift_down(std::size_t index) {
-        // TODO: implement. Identical to BinaryHeap::sift_down, entries instead of
+        // Identical to BinaryHeap::sift_down, entries instead of
         // ints. Pick the better of the two children before comparing -- and check that
         // the right child exists before reading it.
         //
@@ -283,8 +312,20 @@ private:
         // where the first version most often turns out to have been wrong, and here
         // std::swap is moving strings rather than ints, so an out-of-bounds read is
         // not a stale number but a std::string built out of whatever was in memory.
-        (void)index;
-        throw std::logic_error("PriorityQueue::sift_down");
+        while(index < size()){
+            std::size_t left = 2 * index + 1;
+            if(left >= size()) break;
+            std::size_t right = 2 * index + 2;
+            std::size_t best = right >= size() || precedes(entries_[left], entries_[right]) ? left : right;
+
+            if(precedes(entries_[best], entries_[index])){
+                std::swap(entries_[index], entries_[best]);
+            }
+            else{
+                break;
+            }
+            index = best;
+        }
     }
 
     std::vector<Entry> entries_;

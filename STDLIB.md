@@ -365,6 +365,39 @@ where sifting is expensive contain almost no nodes. That is the argument for
 `heapq.nlargest(k, xs)` over `sorted(xs)[:k]`, and for building a heap in one pass rather than
 pushing n times.
 
+**Not one of the six ships a stable priority queue, and four of them document the
+workaround you are about to write.** Java's javadoc is blunt -- "operations on this class make
+no guarantees about the ordering of elements with equal priority" -- and tells you to add a
+secondary key. .NET says the same of `PriorityQueue<TElement,TPriority>`; the standard fix
+there is to make `TPriority` a `(priority, seq)` tuple with your own `IComparer`, which is the
+sequence stamp in this file wearing a different type. `std::priority_queue` inherits the
+instability from `push_heap`/`pop_heap` and says nothing further.
+
+**Python's `heapq` docs print the recipe outright** -- push `[priority, next(counter), task]`
+with an `itertools.count()` -- and it is worth reading because Python has a *second* reason
+C++ and C# do not. Lists and tuples compare element by element, so if the priorities tie and
+there is no counter, the comparison falls through to the payloads: either a wrong answer
+(alphabetical order masquerading as queue order) or a `TypeError` if the payloads are not
+orderable at all. The counter buys determinism and type-safety in one field.
+
+**Go is the only one where this is not a workaround.** `container/heap` makes you write `Less`,
+so `if a.pri != b.pri { return a.pri < b.pri }; return a.seq < b.seq` is just the code -- there
+is no library policy to route around. The cost is that Go also makes you write `Len`, `Swap`,
+`Push` and `Pop`, and `heap.Init`/`heap.Fix` reach back through that interface.
+
+**JS gets stability by having no heap.** With nothing in the language, the common answer is to
+keep a sorted array and `sort()` on insert -- O(n log n) per push, but `Array.prototype.sort`
+has been *required* to be stable since ES2019, so equal priorities come out in insertion order
+with no counter at all. Userland heaps (`heap-js`, `tinyqueue`) are unstable again, like
+everyone else's.
+
+**The comparison operator is not the same one in both files, and the standards care.** C++
+requires a *strict weak ordering* from a comparator, so `<=` on the raw priorities is not
+merely sloppy -- `comp(a, a)` must be false, and `std::sort` and `push_heap` are allowed to run
+off the end of a range when it is not. A heap over bare ints has to reach for the loop
+structure to handle equal elements; a unique tie-break makes strict `<` correct by
+construction. That is a second thing the arrival stamp buys, beyond the promise in the name.
+
 ---
 
 *Not written yet: 08-tries, 09-graphs, 10-disjoint-set, 11-sorting, 12-searching,

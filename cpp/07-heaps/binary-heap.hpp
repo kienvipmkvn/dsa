@@ -7,6 +7,24 @@
 // costs O(n log n) and a heap refuses to pay it, because it only ever needs to know
 // one element -- the next one out.
 //
+// The one rule
+// ------------
+// **Every node is at least as good as both of its children.** In a min-heap that
+// means `parent <= left child` and `parent <= right child`, for every node that has
+// them; in a max-heap it is `parent >= ` both. That is the heap property, and it is
+// the only thing the structure ever maintains.
+//
+// Apply it repeatedly and the root wins outright: the root beats its children, which
+// beat theirs, and so on down. So a min-heap's root is the smallest element in the
+// whole collection, a max-heap's root is the largest -- which is why top() is O(1),
+// and why pop() always hands back the root. Nowhere else in the array does anything
+// like that hold.
+//
+// This file writes that rule as `precedes(above, below)` -- "may `above` sit directly
+// above `below`?" -- so that one implementation covers both directions: MinFirst
+// answers it with `<=`, MaxFirst with `>=`. Read "precedes" as "is allowed to be the
+// parent of" everywhere below.
+//
 // The shape is a *complete* binary tree: every level full except possibly the last,
 // which fills left to right. A tree that shape has no gaps, so it does not need
 // pointers. Number the nodes in level order and the tree is just an array:
@@ -18,6 +36,12 @@
 //         8   5 9   4               left  child  =  2 * i + 1
 //                                   right child  =  2 * i + 2
 //
+// That is a min-heap: 1 <= 3 and 1 <= 2 at the root, 3 <= 8 and 3 <= 5 below it,
+// 2 <= 9 and 2 <= 4 on the other side. Six comparisons, one per edge, and every one
+// of them holds. Check them against the array indices too, since the array is what
+// the code actually touches: data_[0] <= data_[1] and data_[0] <= data_[2],
+// data_[1] <= data_[3] and data_[1] <= data_[4], and so on.
+//
 // Read those three formulas against the picture until they are obvious. Node 1 holds
 // 3; its children are at 3 and 4, holding 8 and 5. Node 4 holds 5; its parent is at
 // (4 - 1) / 2 = 1, holding 3. Indices 3 and 4 both come back to 1, which is the
@@ -25,9 +49,16 @@
 //
 // The invariant is local, not global
 // ----------------------------------
-// The only rule is: **every parent precedes its two children**. Nothing at all is
-// promised about siblings, or about cousins, or about the array being in order. In
-// the tree above, 2 sits to the right of 3 despite being smaller, and that is legal.
+// Notice what the rule does *not* say. It constrains a node against its own two
+// children and nothing else -- not siblings, not cousins, not the array's order. In
+// the tree above, 2 sits to the right of 3 despite being smaller, and that is legal:
+// they are cousins-by-position, never compared to each other, and 2 is still below
+// its own parent 1. The array [1][3][2][8][5][9][4] is a perfectly good min-heap and
+// is not close to sorted.
+//
+// The one thing to *not* carry over from a binary search tree: there is no "smaller
+// goes left, larger goes right" here. Left and right are decided by where the tree
+// has room, not by value.
 //
 // That weakness is exactly why the structure is cheap. A sorted array maintains n-1
 // relationships and each insert has to repair up to n of them. A heap maintains one
@@ -142,16 +173,14 @@ namespace dsa {
 /// question as "is it strictly better?" -- see the guidance inside.
 struct MinFirst {
     bool operator()(int above, int below) const {
-        // TODO: implement. One comparison, and the whole struct.
+        // One comparison, and the whole struct.
         //
         // Use <=, not <. A parent equal to its child is a legal heap -- three copies
         // of 7 have to be able to stack -- and with < the sift loops treat that as a
         // violation and swap them, which does not corrupt the contents but does spin
         // at the root, where sift_up compares an element with itself. Same trap
         // MinStack's mins_ stack had, arriving from a different direction.
-        (void)above;
-        (void)below;
-        throw std::logic_error("MinFirst::operator()");
+        return above <= below;
     }
 };
 
@@ -159,11 +188,9 @@ struct MinFirst {
 /// if it seems to need more than that, something belongs in BinaryHeap instead.
 struct MaxFirst {
     bool operator()(int above, int below) const {
-        // TODO: implement. MinFirst's comparison, the other way round. Same warning
+        // MinFirst's comparison, the other way round. Same warning
         // about <=.
-        (void)above;
-        (void)below;
-        throw std::logic_error("MaxFirst::operator()");
+        return above >= below;
     }
 };
 
@@ -184,7 +211,7 @@ public:
 
     /// Adds `value`. O(log n), amortised.
     void push(int value) {
-        // TODO: implement. push_back the value, then sift_up from the index it now
+        // push_back the value, then sift_up from the index it now
         // occupies -- data_.size() - 1, after the push_back.
         //
         // Appending is not an arbitrary choice of slot. A complete tree may only grow
@@ -194,14 +221,14 @@ public:
         //
         // There is no grow() to call first. std::vector::push_back does the doubling
         // itself, which is chapter 1's DynamicArray as a library component.
-        (void)value;
-        throw std::logic_error("BinaryHeap::push");
+        data_.push_back(value);
+        sift_up(data_.size() - 1);
     }
 
     /// Removes and returns the root -- smallest for a MinHeap, largest for a MaxHeap.
     /// O(log n). Throws std::out_of_range when empty.
     int pop() {
-        // TODO: implement. Throw std::out_of_range when empty. Otherwise remember
+        // Throw std::out_of_range when empty. Otherwise remember
         // data_[0], copy data_.back() into data_[0], pop_back(), and sift_down(0).
         // Return the remembered value.
         //
@@ -216,7 +243,13 @@ public:
         // one element (data_[0] copies onto itself, pop_back empties the vector,
         // sift_down has nothing to do) and two elements. Written in the order above,
         // both already work.
-        throw std::logic_error("BinaryHeap::pop");
+        if(data_.empty()) throw std::out_of_range("heap is empty");
+
+        const int root = data_[0];
+        data_[0] = data_.back();
+        data_.pop_back();
+        sift_down(0);
+        return root;
     }
 
     /// The root, without removing it. O(1). Throws std::out_of_range when empty.
@@ -224,19 +257,20 @@ public:
     /// Returns by value, like every accessor since chapter 3: a reference into a
     /// vector stays valid only until the next push reallocates it.
     int top() const {
-        // TODO: implement. Same emptiness check as pop, then return data_[0] and
+        // Same emptiness check as pop, then return data_[0] and
         // change nothing.
         //
         // O(1) is the entire selling point of the structure and it is this method.
         // Finding the minimum of an unsorted vector is O(n); the heap spends a little
         // work on every push and pop so that this question is free.
-        throw std::logic_error("BinaryHeap::top");
+        if(empty()) throw std::out_of_range("stack is empty");
+        return data_[0];
     }
 
     /// Discards the current contents and rebuilds from `values` in O(n). Heapify,
     /// also known as Floyd's algorithm.
     void build_from(const std::vector<int> &values) {
-        // TODO: implement. Assign values into data_ (data_ = values copies it, which
+        // Assign values into data_ (data_ = values copies it, which
         // is what you want -- the caller keeps their own), then sift_down from index
         // (data_.size() / 2) - 1 downwards to 0.
         //
@@ -264,8 +298,13 @@ public:
         // part: only the root can be sifted the full log2(n) levels, and half the
         // nodes are leaves that move zero levels. Summing the real distances gives
         // n * (1/2 + 2/4 + 3/8 + ...) which converges to 2n.
-        (void)values;
-        throw std::logic_error("BinaryHeap::build_from");
+        data_ = values;
+        if(size() <= 1) return;
+        std::size_t index = size() / 2;
+        while (index > 0) {
+            sift_down(index - 1);
+            index--;
+        }
     }
 
     /// Drops every element.
@@ -292,7 +331,7 @@ public:
 
     /// Whether `value` is anywhere in the heap. O(n) -- see the header.
     bool contains(int value) const {
-        // TODO: implement. A straight scan of data_. A range-for is the clearest
+        // A straight scan of data_. A range-for is the clearest
         // version; std::find from <algorithm> is the library one.
         //
         // Resist the urge to be clever. In a binary search tree you would compare and
@@ -301,8 +340,10 @@ public:
         // is no branch you are allowed to skip. The only shortcut a heap permits is
         // the negative one: if the value strictly precedes the root it cannot be
         // present at all.
-        (void)value;
-        throw std::logic_error("BinaryHeap::contains");
+        for(std::size_t i = 0; i < data_.size(); i++){
+            if(data_[i] == value) return true;
+        }
+        return false;
     }
 
 private:
@@ -315,7 +356,7 @@ private:
 
     /// Moves the element at `index` up until its parent precedes it.
     void sift_up(std::size_t index) {
-        // TODO: implement. While index > 0: parent = (index - 1) / 2; if
+        // While index > 0: parent = (index - 1) / 2; if
         // precedes(data_[parent], data_[index]) the element has arrived, so stop;
         // otherwise std::swap the two and set index = parent.
         //
@@ -331,13 +372,24 @@ private:
         // (The tuned version holds the value in a local, shifts parents down without
         // swapping, and writes the value once at the end. Same algorithm, and only
         // worth doing after this works.)
-        (void)index;
-        throw std::logic_error("BinaryHeap::sift_up");
+
+        while (index > 0) {
+            std::size_t parent = (index - 1) / 2;
+            if(!precedes(data_[parent], data_[index])){
+                auto temp = data_[parent];
+                data_[parent] = data_[index];
+                data_[index] = temp;
+            }
+            else{
+                break;
+            }
+            index = parent;
+        }
     }
 
     /// Moves the element at `index` down until it precedes both of its children.
     void sift_down(std::size_t index) {
-        // TODO: implement. Loop: left = 2 * index + 1, and stop if left >= size(),
+        // Loop: left = 2 * index + 1, and stop if left >= size(),
         // because then the node is a leaf. Otherwise pick `best`, the child to
         // compare against: start with left, and if right = left + 1 is still inside
         // size() and precedes(data_[right], data_[left]), use right instead. Then if
@@ -357,8 +409,26 @@ private:
         // Reading data_[right] without that second test is a genuine out-of-bounds
         // read here -- vector does not keep slack the way the C# buffer does, so this
         // is the version of the bug that -fsanitize=address will actually report.
-        (void)index;
-        throw std::logic_error("BinaryHeap::sift_down");
+
+        while (index < size()) {
+            std::size_t left = 2*index + 1;
+            if(left >= size()) break;
+            std::size_t right = 2*index + 2;
+            std::size_t best;
+            if (right < size() && !precedes(data_[left], data_[right])){
+                best = right;
+            }
+            else{
+                best = left;
+            }
+            if(!precedes(data_[index], data_[best])){
+                std::swap(data_[index], data_[best]);
+            }
+            else{
+                break;
+            }
+            index = best;
+        }
     }
 
     std::vector<int> data_;

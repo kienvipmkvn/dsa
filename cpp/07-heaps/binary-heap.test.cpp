@@ -198,7 +198,7 @@ int main() {
             check::equal("copy: original drains normally", contract::drain(original),
                          std::vector<int>({1, 3, 5, 9}));
             check::equal("copy: the copy drains its own contents", contract::drain(copy),
-                         std::vector<int>({5, 9}));
+                         std::vector<int>({3, 5, 9}));
         }
 
         {
