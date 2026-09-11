@@ -68,7 +68,9 @@ $body = New-Object System.Text.StringBuilder
 $anyDone = 0
 
 foreach ($topic in $topicTitles.Keys) {
-    $inTopic = $items | Where-Object { $_.Topic -eq $topic }
+    # @(...) so a topic holding a single item still has a .Count -- Where-Object
+    # unwraps a one-element result to the object itself, whose .Count is empty.
+    $inTopic = @($items | Where-Object { $_.Topic -eq $topic })
     if ($inTopic.Count -eq 0) { continue }
 
     $rows = New-Object System.Text.StringBuilder

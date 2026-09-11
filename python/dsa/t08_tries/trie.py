@@ -176,6 +176,10 @@ class _TrieNode:
     difference between a trie and a tree of strings.
     """
 
+    # No per-instance __dict__: one of these exists per distinct prefix, so the
+    # saving is multiplied by the size of the tree.
+    __slots__ = ("children", "is_word")
+
     def __init__(self) -> None:
         # A fresh dict per node. Written here in __init__ rather than as a class
         # attribute on purpose: a dict at class level would be shared by every node
@@ -202,7 +206,7 @@ class Trie:
 
     def insert(self, word: str) -> bool:
         """Add `word`. True if it was not already there, False if it was. O(len)."""
-        # TODO: implement. Walk from self._root one character at a time. When the
+        # Walk from self._root one character at a time. When the
         # character is not already a child, create a _TrieNode and store it under
         # that character; either way, step into the child and carry on.
         #
@@ -213,29 +217,18 @@ class Trie:
         # The size bump belongs *inside* that check. Inserting "car" twice must
         # leave len(self) at 1, and the only thing that distinguishes the second
         # call from the first is the flag you are about to set.
-        current = self._root.children
-        if (len(word)) == 0 :
-            if self._root.is_word:
-                return False
-            else:
-                self._size+=1
-                self._root.is_word = True
-                return True
-        i = 0
-        while i <= len(word) :
-            if not current.get(word[i]) :
-                current[word[i]] = _TrieNode()
+        node = self._root
+        for ch in word:
+            child = node.children.get(ch)
+            if child is None:
+                child = _TrieNode()
+                node.children[ch] = child
+            node = child
 
-            if i == len(word) - 1 :
-                if(not current[word[i]].is_word) :
-                    current[word[i]].is_word = True
-                    self._size+=1
-                    return True
-                else :
-                    return False
-
-            current = current[word[i]].children
-            i+=1
+        if node.is_word:
+            return False
+        node.is_word = True
+        self._size += 1
         return True
 
     def _find_node(self, prefix: str) -> "_TrieNode | None":
@@ -244,44 +237,28 @@ class Trie:
         The shared half of contains, starts_with and words_with_prefix -- write
         this one first and the other three get short.
         """
-        # TODO: implement. The same walk as insert, minus the creating: step
+        # The same walk as insert, minus the creating: step
         # through the characters, and the moment a character is not among the
         # current node's children, return None. Return the node you end on.
         #
         # For prefix "" the loop body never runs and you return the root. That is
         # correct, not an edge case to guard -- the root is where the empty path
         # ends.
-        if len(prefix) == 0 : return self._root
-        i = 0
-        current = self._root.children
-        while i < len(prefix):
-            if i == len(prefix) - 1:
-                if current.get(prefix[i]) : return current[prefix[i]]
-                else : return None
-
-            if current.get(prefix[i]) : current = current[prefix[i]].children
-            else : return None
-            i+=1
-        return None
+        node = self._root
+        for ch in prefix:
+            node = node.children.get(ch)
+            if node is None:
+                return None
+        return node
 
     def contains(self, word: str) -> bool:
         """Is `word` stored? O(len(word))."""
-        # TODO: implement. Find the node, and answer with *both* facts: the node
+        # Find the node, and answer with *both* facts: the node
         # exists, and it is flagged. Arriving at a node is not the same as having
         # stored a word there -- after insert("cart") alone, "car" walks to a
         # perfectly good node whose flag is False.
-        if len(word) == 0 : return self._root.is_word
-        i = 0
-        current = self._root.children
-        while i < len(word):
-            if i == len(word) - 1:
-                if current.get(word[i]) : return current[word[i]].is_word
-                else : return False
-
-            if current.get(word[i]) : current = current[word[i]].children
-            else : return False
-            i+=1
-        return False
+        node = self._find_node(word)
+        return node is not None and node.is_word
 
     def __contains__(self, word: str) -> bool:
         # Delegation, not an exercise: this is what makes `"car" in trie` work.
@@ -289,29 +266,18 @@ class Trie:
 
     def starts_with(self, prefix: str) -> bool:
         """Is any stored word prefixed by `prefix`? O(len(prefix))."""
-        # TODO: implement. The mirror image of contains: here the node existing is
+        # The mirror image of contains: here the node existing is
         # the whole answer and the flag is irrelevant. Compare the two bodies
         # afterwards -- they are one line apart, and that line is the reason this
         # structure exists.
-        if len(prefix) == 0 : return True
-        i = 0
-        current = self._root.children
-        while i < len(prefix):
-            if i == len(prefix) - 1:
-                if current.get(prefix[i]) : return True
-                else : return False
-
-            if current.get(prefix[i]) : current = current[prefix[i]].children
-            else : return False
-            i+=1
-        return False
+        return self._find_node(prefix) is not None
 
     def words_with_prefix(self, prefix: str) -> list[str]:
         """Every stored word starting with `prefix`, in ascending order.
 
         O(len(prefix) + the total length of the words returned).
         """
-        # TODO: implement. Two halves. Walk to the prefix node -- no node means no
+        # Two halves. Walk to the prefix node -- no node means no
         # matches, so return []. Then collect everything at or below it, which is
         # the recursive half: at each node, if it is flagged the path so far is a
         # word to append, then recurse into the children.
@@ -327,30 +293,20 @@ class Trie:
         #
         # A helper method taking (node, path, out) is the natural shape. If you
         # give `out` a default, make it None -- see the header note.
-        i = 0
-        current = self._root.children
-        result = []
-        while i < len(prefix):
-            if i == len(prefix) - 1:
-                if not current.get(prefix[i]) :
-                    return []
+        start = self._find_node(prefix)
+        if start is None:
+            return []
 
-            elif current.get(prefix[i]) :
-                current = current[prefix[i]].children
-            else : return []
-            i+=1
-
-        stack: list[tuple[str, _TrieNode]]
-        if len(prefix) == 0:
-            stack= [("", self._root)]
-        else:
-            stack= [(prefix, current[prefix[i - 1]])]
-
-        while len(stack) > 0 :
-            currentWord, node = stack.pop()
-            if(node.is_word) : result.append(currentWord)
-            for k in reversed(sorted(node.children.keys())):
-                stack.append((currentWord + k, node.children[k]))
+        # Explicit stack instead of recursion, so depth is not capped by the
+        # recursion limit. Pushed in reverse so the smallest character pops first.
+        result: list[str] = []
+        stack: list[tuple[str, _TrieNode]] = [(prefix, start)]
+        while stack:
+            path, node = stack.pop()
+            if node.is_word:
+                result.append(path)
+            for ch, child in sorted(node.children.items(), reverse=True):
+                stack.append((path + ch, child))
         return result
 
     def words(self) -> list[str]:
@@ -369,7 +325,7 @@ class Trie:
 
     def remove(self, word: str) -> bool:
         """Remove `word`. True if it was there, False if it was not. O(len)."""
-        # TODO: implement. Clearing the flag is easy; the cleanup is the exercise.
+        # Clearing the flag is easy; the cleanup is the exercise.
         #
         # Recursion is the natural shape, because "may I delete this node?" can
         # only be answered on the way back *up*. A helper
@@ -396,29 +352,31 @@ class Trie:
         # one, and get the other by comparing self._size before and after the
         # call -- one line, here in remove.
 
-        if len(word) == 0 :
-            if self._root.is_word:
-                self._size-=1
-                self._root.is_word = False
-                return True
+        # Iterative rather than the recursive helper sketched above: record each
+        # (parent, edge) on the way down, then replay them backwards to prune.
+        path: list[tuple[_TrieNode, str]] = []
+        node = self._root
+        for ch in word:
+            child = node.children.get(ch)
+            if child is None:
+                return False
+            path.append((node, ch))
+            node = child
+
+        if not node.is_word:
             return False
-        oldSize = self._size
-        self._remove_from(self._root, word, 0)
-        return oldSize > self._size
+        node.is_word = False
+        self._size -= 1
 
-    def _remove_from(self, node:_TrieNode, word : str, depth : int) -> bool :
-        if depth == len(word):
-            if node.is_word :
-                self._size-=1
-                node.is_word = False
-        elif word[depth] in node.children:
-            if self._remove_from(node.children[word[depth]], word, depth + 1):
-                if not node.children[word[depth]].is_word:
-                    del node.children[word[depth]]
-
-        return len(node.children) == 0
-
-
+        # A node is disposable only when it is not a word AND has no children.
+        # The first one that fails either test stops the pruning. The root is
+        # never in `path` as a child, so it is never deleted.
+        for parent, ch in reversed(path):
+            child = parent.children[ch]
+            if child.is_word or child.children:
+                break
+            del parent.children[ch]
+        return True
 
     def clear(self) -> None:
         """Drop everything. The old tree is garbage-collected."""
