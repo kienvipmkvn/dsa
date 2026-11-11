@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // F5 on any Python file. `dsa` is a package rooted at python/, so it has to be
+      // on the path -- running a file from the repo root or its own folder gives
+      // "No module named 'dsa'".
+      "name": "Python: current file",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "cwd": "${workspaceFolder}/python",
+      "env": { "PYTHONPATH": "${workspaceFolder}/python" },
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}
