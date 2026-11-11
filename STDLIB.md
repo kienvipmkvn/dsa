@@ -400,6 +400,334 @@ construction. That is a second thing the arrival stamp buys, beyond the promise 
 
 ---
 
-*Not written yet: 08-tries, 09-graphs, 10-disjoint-set, 11-sorting, 12-searching,
-13-two-pointers, 14-sliding-window, 15-recursion, 16-backtracking, 17-greedy,
-18-dynamic-programming, 19-strings. Each gets its section when its chapter starts.*
+## 08-tries
+
+| | Ships a trie? | What its users reach for instead |
+|---|---|---|
+| C# | no | `SortedSet<T>.GetViewBetween(prefix, prefix + maxChar)` |
+| C++ | no | `std::map` + `lower_bound(prefix)`, then walk while the key still matches |
+| Java | no | `TreeMap.subMap` / `prefixMap`; Apache Commons `PatriciaTrie` |
+| Python | no | `bisect` over a sorted list; `pygtrie`, `marisa-trie` |
+| JS | no | a nested object literal, or a prefix-shared regex |
+| Go | no | a hand-rolled `map[byte]*node`, or a third-party radix tree |
+
+**Six for six, nobody ships one, and the reason is the key type.** Every associative
+container in these libraries is generic over a key it either hashes or compares, and both
+of those contracts treat the key as *one opaque value*. A trie needs the opposite: it has
+to take the key apart into a sequence of symbols and walk them. So a trie cannot be a
+drop-in `Map<K,V>` -- it is a `Map<Sequence<S>,V>`, a narrower type with a constraint no
+standard hashing or ordering interface can express. That is why it stays in third-party
+packages where the author gets to say "keys are strings" and mean it.
+
+**The substitute everyone reaches for is an ordered map**, because sorted order makes a
+prefix contiguous: every key starting with "car" sits in one uninterrupted run between
+"car" and the first key that outranks it. So `lower_bound("car")` and walk while
+`startswith` holds. It works, and it is worse in three specific ways -- the walk down
+costs O(L log n) string comparisons instead of O(L) character steps, each of those
+comparisons re-reads the shared prefix it just matched, and "how many keys are under this
+prefix?" is a scan rather than a number a node could have carried. What you get in
+exchange is a container you already have, with none of the memory cost. For a few thousand
+keys that is usually the right call, and the honest reason to write the trie is that
+chapter 17's string algorithms and chapter 14's routing-style problems need the node
+structure, not just the answer.
+
+**The exact call differs and the availability of it is a real gap.** C++ and Java have
+had `lower_bound` / `NavigableMap` forever. .NET took until `SortedSet<T>.GetViewBetween`,
+and there is still no `lower_bound` on `SortedDictionary<K,V>` -- a long-standing
+complaint, and the reason C# answers to this question tend to reach for a sorted array and
+`Array.BinarySearch` instead. Python has no ordered dict-by-key at all (its `dict` is
+insertion-ordered, which is a different thing entirely), so the idiom is a sorted `list`
+plus `bisect.bisect_left`, and `sortedcontainers` if the list has to change.
+
+**Where tries do ship, they ship path-compressed, not one node per character.** Apache
+Commons Collections' `PatriciaTrie`, the Linux kernel's `fib_trie` for the IPv4 routing
+table, Redis's `rax` (behind stream IDs and the cluster key index), and the radix tree
+inside most HTTP routers are all the same idea: a chain of nodes with one child each
+collapses into a single node holding the whole substring. The exercise's version allocates
+eleven nodes and eleven dicts for "cartography" and ten of them exist only to have exactly
+one child -- which is the allocation and the pointer chase that make a naive trie lose to
+a hash set on a real dictionary. Path compression is the single change that fixes it, and
+it is a good second pass over the file once the plain version passes.
+
+**The memory-serious versions go further and merge suffixes too.** A DAWG (equivalently a
+minimal acyclic finite-state automaton) notices that "-ing" appears under thousands of
+prefixes and stores it once, turning the tree into a DAG; spell-checker dictionaries have
+shipped this way for decades. `marisa-trie` goes the other direction, into succinct data
+structures -- the tree's *shape* is stored as a bit string (LOUDS) rather than as pointers,
+which gets an English dictionary into a few megabytes at the cost of being read-only once
+built. Both are the same admission: the pointer per character is the problem.
+
+**And the hash set has one more advantage the chapter should be honest about.** Java's
+`String` caches its `hashCode` in the object after the first call, so repeated lookups of
+the same string skip the hashing entirely -- O(1) with a tiny constant, against a trie's L
+dependent pointer dereferences. Python and C# do the same caching for strings. If exact
+membership is all you need, the trie does not win, and it does not become competitive
+until the question is a prefix.
+
+**JS has the strangest workaround.** With nothing in the language, one common trick for a
+fixed word list is to compile it into a prefix-shared regex -- `car(t(ing)?)?` rather than
+`car|cart|carting` -- and let the engine's own matcher be the trie. Syntax highlighters and
+tokenizers generate these, and it is a trie in every respect except that you never get to
+hold it.
+
+---
+
+## 09-graphs
+
+| | Ships a graph? | The canonical answer |
+|---|---|---|
+| C# | no | QuikGraph (a port of Boost's) |
+| C++ | no | Boost Graph Library: `adjacency_list`, `adjacency_matrix` |
+| Java | no | Guava `common.graph` (`MutableGraph`, `ValueGraph`, `Network`); JGraphT |
+| Python | no | `networkx`; `scipy.sparse.csgraph` for the numeric end |
+| JS | no | graphology, cytoscape.js |
+| Go | no | gonum `graph` + `graph/simple` |
+
+**An even bigger absence than the trie, and a more deliberate one.** A list or a map has
+one shape; a graph has five independent axes -- directed or not, weighted or not, parallel
+edges allowed or not, self-loops allowed or not, vertices as indices or as objects -- and
+2^5 combinations is not a standard-library type. networkx's answer is to ship four classes
+(`Graph`, `DiGraph`, `MultiGraph`, `MultiDiGraph`) that are exactly those axes crossed;
+Boost's answer is to make `adjacency_list` a template with seven parameters so you pick the
+combination and the container types at compile time. Both are admissions that there is no
+single right graph. The two rules the exercise takes -- undirected, no parallel edges, no
+self-loops -- are one cell of that table, chosen because they make `remove_edge`
+unambiguous.
+
+**The real disagreement is what a vertex is.** networkx, Guava and graphology let a vertex
+be any hashable object, so `G["Heathrow"]` works and every edge traversal costs a hash
+lookup. Boost with `vecS`, gonum, and every high-performance engine make a vertex an
+integer index into an array, so traversal is a memory offset -- and you maintain the
+name-to-id map yourself. That factor of "a hash per edge" is invisible in the asymptotics
+and enormous in practice, which is why networkx is the tool you explore a graph with and
+never the tool you run a billion-edge traversal with. This chapter's files take the
+integer-index side, which is what lets the vertex *be* its own index and removes an entire
+layer from the code.
+
+**The third representation, which is what production actually uses, is CSR.** Compressed
+sparse row is the adjacency list with the per-row objects removed: one flat array of all
+the neighbours, concatenated, plus an offsets array saying where each vertex's run starts.
+Vertex u's neighbours are `indices[indptr[u]:indptr[u+1]]` -- contiguous, cache-friendly,
+no pointer chasing, and zero per-vertex allocation. `scipy.sparse.csgraph` runs on it,
+SuiteSparse and every GPU graph library are built on it, and it is what the adjacency list
+turns into once the graph stops changing. The catch is exactly that: adding one edge means
+rebuilding the arrays, so CSR is for graphs you build once and traverse forever. Worth
+writing after this chapter -- it is a good hour and it changes how the list version reads.
+
+**Boost stores only the lower triangle** in `adjacency_matrix` when the graph is
+undirected, which is the memory halving the exercise's header mentions and declines to
+take. And `std::vector<bool>`'s much-criticised bit-packing specialization is, for once,
+exactly what a matrix row wants: one bit per cell instead of one pointer, 64x smaller,
+which is the difference between a matrix being usable at 10,000 vertices and not.
+
+**What the libraries do that the exercise does not**, beyond weights: they hand back
+*views* rather than copies. `networkx`'s `G[u]` is a live adjacency view, and Guava's
+`adjacentNodes` is an unmodifiable view -- both avoid the copy that `neighbors` makes here,
+and both then have to document what happens if you mutate the graph while iterating it
+(networkx raises `RuntimeError`, the same way a dict does). The copy is the beginner-safe
+choice and it is not free; when chapter 14's traversals start allocating a list per visited
+vertex, that is the line to revisit. networkx also guarantees iteration in insertion order,
+which it gets for free from Python's dicts and which the matrix version here gets for free
+from the index -- the adjacency list is the one that has to sort.
+
+**No standard library ships the algorithms either.** Not BFS, not Dijkstra, not topological
+sort, in any of the six. Chapter 14 gets its own note on that; the short version is that
+those algorithms need to be parameterized on the graph representation, and without a
+standard graph type there is nothing to parameterize them on.
+
+---
+
+## 10-disjoint-set
+
+| | Ships union-find? | What its users reach for instead |
+|---|---|---|
+| C# | no | QuikGraph's `ForestDisjointSet<T>` |
+| C++ | no | Boost's `disjoint_sets` (`boost/pending/disjoint_sets.hpp`) |
+| Java | no | JGraphT's `UnionFind<T>` |
+| Python | no | `networkx.utils.UnionFind`; `scipy.cluster.hierarchy.DisjointSet` |
+| JS | no | hand-rolled, every time |
+| Go | no | hand-rolled, every time |
+
+**Nobody ships it, and this time the reason is not the shape -- it is that nobody uses
+it on its own.** Union-find is almost always a helper inside another algorithm: Kruskal's
+MST, connected components, unification in a type checker. So it lives in the graph
+libraries, next to the algorithm that needs it, and when there is no graph library it is
+twenty lines nobody minds writing. Its interface is also unusually small and unusually
+opinionated -- no delete, no split, no iteration over a group -- which is a hard thing to
+put in a standard library that has to promise it will still make sense in fifteen years.
+
+**The real split is what an element is, the same split as chapter 9.** This file takes
+integers 0..n-1, so `_parent` is a list and every operation is an index. networkx's
+`UnionFind` takes any hashable object, creates elements lazily the first time `find` sees
+them, and keeps `parents` and `weights` in dicts -- convenient, and a hash per step of
+every walk up the tree. Boost goes the other way and does not store anything at all: you
+hand it rank and parent *property maps*, and it runs the algorithm over storage you own,
+which is how it gets to be generic without paying for a hash table.
+
+**Rank or size is a coin toss the libraries split on.** The exercise uses union by size
+because the size is useful on its own (`size_of`) and is easy to test. Boost uses union by
+*rank*, an upper bound on tree height that never needs to be more than a byte: log2 of
+2^64 is 64. Both give the same O(alpha(n)) bound with path compression; rank wins when
+memory is tight, size wins when someone wants to ask how big a group is.
+
+**Path compression has cheaper cousins, and Boost lets you pick.** Full compression, the
+two-pass loop in the exercise, rewrites every node on the path. *Path halving* -- point
+every other node at its grandparent, in one pass -- and *path splitting* do less writing
+per find and keep the same inverse-Ackermann bound (Tarjan and van Leeuwen, 1984). Boost
+exposes this as a policy parameter, `find_with_full_path_compression` or
+`find_with_path_halving`. One pass with no second walk is also what you want when the
+structure is shared between threads: lock-free union-find implementations are built on
+halving and a compare-and-swap, because a two-pass rewrite cannot be made atomic cheaply.
+
+**What none of them do is undo.** Split a group and the whole structure is useless --
+`find` has thrown away the history needed. Where undo is needed (offline dynamic
+connectivity, backtracking search), the trick is union-find *without* path compression,
+so every union changes exactly one pointer and can be rolled back from a stack. It costs
+the alpha(n) bound -- union by size alone gives O(log n) -- and it is the reason
+`test_find_compresses_the_path` is a test of a choice, not of a law.
+
+---
+
+## 11-sorting
+
+| | Default sort | Algorithm | Stable? | Stable option |
+|---|---|---|---|---|
+| C# | `Array.Sort`, `List<T>.Sort` | introsort | no | LINQ `OrderBy` |
+| C++ | `std::sort` | introsort | no | `std::stable_sort` (merge sort) |
+| Java | `Arrays.sort(int[])` | dual-pivot quick sort | no | -- (primitives cannot tell) |
+| Java | `Arrays.sort(Object[])`, `List.sort` | Timsort | yes | it is the default |
+| Python | `list.sort`, `sorted` | Timsort (powersort merge policy) | yes | it is the default |
+| JS | `Array.prototype.sort` | Timsort in V8 | yes | it is the default |
+| Go | `slices.Sort`, `sort.Sort` | pdqsort | no | `slices.SortStableFunc`, `sort.Stable` |
+
+**Every one of them is a hybrid; none is any single file in this chapter.** The
+production sorts are assembled from the textbook ones, each covering for another's worst
+case. Introsort (David Musser, 1997) is quick sort that counts its recursion depth and,
+past about 2 log2(n), switches that partition to heap sort -- so the average case is
+quick sort's and the worst case is heap sort's -- then finishes every small partition
+with insertion sort (libstdc++'s cutoff is 16 elements). pdqsort, in Go and Rust, is
+introsort that also notices *patterns*: it detects an already-sorted run in one pass and
+stops, and when a partition comes out badly unbalanced it shuffles a few elements to break
+whatever adversarial pattern caused it. (Python 3.11 kept Timsort's run detection and
+galloping but replaced its rule for *which* runs to merge next with the one from
+Munro and Wild's powersort, which is provably near-optimal.) Timsort is merge sort that finds the input's
+existing sorted runs instead of splitting blindly, extends short ones with binary
+insertion sort to a minimum length of 32-64, and merges with "galloping" -- when one run
+keeps winning, it binary-searches ahead instead of comparing one element at a time.
+
+**The big disagreement is the default: stable or not.** Python, JS and Java's object sort
+are stable; C++, C# and Go's default are not. The unstable side's reasoning is speed:
+introsort and pdqsort sort in place with O(log n) memory, and a stable sort needs an O(n)
+buffer or is slower. The stable side's reasoning is that sorting records by one field and
+then by another is the most common thing a programmer does with a sort, and that it
+silently goes wrong with an unstable one. Java splits the difference along the type
+system: `int[]` gets the fast unstable sort because two equal ints are indistinguishable,
+and objects get Timsort because they are not. JS only *required* stability in ES2019,
+after V8 had switched to Timsort (V8 7.0, 2018) -- before that, Chrome's sort was
+unstable for arrays over ten elements and code that relied on stability broke on it.
+
+**`key` versus comparator, and why Python removed `cmp`.** Every other language here
+sorts with a comparator, a two-argument function called on every comparison --
+O(n log n) calls. Python 3 accepts only `key=`, and CPython calls it **once per
+element**, stores the keys alongside, and sorts on those: n calls, total. (The exercises
+here call key per comparison, which is what `CountingKey` measures; the library does
+better.) The comparator style still exists as `functools.cmp_to_key`, which wraps a
+comparator into a key object -- an adapter that exists only because the language
+deliberately dropped the other form.
+
+**JS's default comparator is the trap of the chapter.** With no argument, `sort` converts
+every element to a string and compares those: `[10, 9, 1].sort()` is `[1, 10, 9]`. Numbers
+need `sort((a, b) => a - b)`. ES2023 added `toSorted()`, the non-mutating version, the
+same split Python has between `sorted()` and `.sort()`.
+
+**C++ was not always safe from quick sort's worst case.** The standard only began to
+require O(n log n) comparisons for `std::sort` in C++11, and libc++'s implementation did
+not guarantee it until LLVM 14 (2022), when it gained the introsort depth limit; before
+that a crafted input could make it quadratic. Google's large-scale switch to the new
+libc++ sort also found that a surprising amount of code depended on the *specific*
+unstable order of equal elements -- which the libc++ team then randomized in debug builds
+to stop people relying on it.
+
+**No standard library ships counting sort or radix sort.** Both need the key to be a
+bounded integer, and a generic `sort<T>` cannot promise that. They show up where the key
+type is known: Boost.Sort's `spreadsort` (a hybrid radix sort for integers, floats and
+strings), GPU libraries like CUB, and database engines. C++'s `std::sort` on `int` is
+still comparison-based.
+
+**What the libraries do that the exercises do not**: detect existing order (Timsort's runs,
+pdqsort's sorted-check); cap the worst case (introsort's depth limit); use the CPU well
+(branchless partitioning in the style of BlockQuicksort avoids a mispredicted branch per
+element, and recent libc++ and pdqsort both use variants of it); go parallel (`std::sort(std::execution::par,
+...)`, Java's `Arrays.parallelSort`); and defend against the comparator. CPython raises
+`ValueError: list modified during sort` if the key or a comparison mutates the list, and
+Java's Timsort throws "Comparison method violates its general contract!" when it catches a
+comparator that is not transitive -- an error message that has surprised a great many
+programmers whose comparator returned `a - b` and overflowed.
+
+---
+
+## 12-searching
+
+| | Linear search | Binary search | Absent value comes back as |
+|---|---|---|---|
+| C# | `Array.IndexOf`, `List<T>.IndexOf` | `Array.BinarySearch`, `List<T>.BinarySearch` | `~insertionPoint` (a negative number) |
+| C++ | `std::find`, `std::ranges::find` | `std::lower_bound`, `upper_bound`, `equal_range`, `binary_search` | an iterator to the boundary; `binary_search` returns only `bool` |
+| Java | `List.indexOf` | `Arrays.binarySearch`, `Collections.binarySearch` | `-(insertionPoint) - 1` |
+| Python | `in`, `list.index` | `bisect.bisect_left`, `bisect_right` | the boundary index; `list.index` raises `ValueError` |
+| JS | `indexOf`, `includes`, `findIndex` | **none** | -- |
+| Go | `slices.Index` | `slices.BinarySearch`, `sort.Search` | `(insertionPoint, false)` |
+
+**The disagreement is entirely about what to say when the value is not there**, and every
+answer is a different trade between convenience and information. The exercise's -1 is the
+C convention: easy to test, and it throws away the one thing binary search learned --
+where the value would go. Java and C# keep it by encoding it in the negative numbers:
+Java returns `-(insertionPoint) - 1` (the `- 1` because -0 would be ambiguous), C# returns
+its bitwise complement, `~insertionPoint`, which is the same number by a different route.
+Both make the common case readable (`>= 0` means found) and the useful case obscure. Go
+returns two values, `(index, found)`, which is the honest version. And C++ and Python
+refuse the question: they only return boundaries, and "found" is something you check
+yourself. That is the design binary_search_bounds.py argues for.
+
+**With duplicates, only the boundary-style APIs promise anything.** Java's and C#'s
+`binarySearch` documentation both say outright that if the value occurs more than once,
+there is no guarantee which index you get -- they are binary_search.py, early exit and
+all. `std::lower_bound`, `bisect_left` and Go's `slices.BinarySearch` all return the
+*first* position, because they never exit early.
+
+**Go and Rust took the boundary idea one step further and made it a predicate.**
+`sort.Search(n, f)` returns the smallest i in [0, n) for which `f(i)` is true, assuming
+`f` is false-then-true -- which is exactly the observation in binary_search_bounds.py's
+header, offered directly. It needs no slice and no element type at all, so it searches an
+answer space as easily as an array: "the smallest buffer size for which this test
+passes". Rust's `partition_point` is the same function. Python's `bisect` got halfway
+there in 3.10 with a `key=` argument.
+
+**JS ships no binary search at all**, one of the more surprising absences in a major
+standard library. It has `indexOf`, `includes`, `find`, `findIndex`, `findLast` and
+`findLastIndex`, every one of them linear. And two of them disagree about equality:
+`[NaN].indexOf(NaN)` is -1, because `indexOf` uses `===`, while `[NaN].includes(NaN)` is
+`true`, because `includes` uses SameValueZero. Python's `in` has its own version of this:
+it checks identity *before* equality, so `x in [x]` is True even when `x` is a NaN that
+is not equal to itself.
+
+**The overflow bug was fixed differently in each library.** Java fixed `(low + high) / 2`
+after Bloch's 2006 report by using `(low + high) >>> 1` -- an unsigned shift, which reads
+the overflowed sum's sign bit as the 32nd bit of a correct positive answer. libstdc++'s
+`lower_bound` never had the bug, because it never adds two indexes: it tracks a `first`
+iterator and a remaining `len`, and halves `len`. Python has no fixed-width ints and so no
+bug to fix.
+
+**C++ will binary-search things you cannot index.** `std::lower_bound` only requires
+forward iterators, so it runs on a `std::forward_list`: O(log n) comparisons, but O(n)
+iterator steps to reach each midpoint. Java's `Collections.binarySearch` makes the same
+choice explicit -- on a `LinkedList` of 5000 elements or more it switches to an
+iterator-walking version rather than calling `get(i)`, which would be O(n) per probe and
+make the whole search O(n log n), worse than a linear scan. Both are admissions of the
+point in binary_search.py's header: random access is half of what makes binary search
+work.
+
+---
+
+*Not written yet: 13-recursion, 14-graph-algorithms, 15-dynamic-programming, 16-greedy,
+17-string-algorithms, 18-bit-manipulation, 19-math-number-theory. Each gets its section
+when its chapter starts.*

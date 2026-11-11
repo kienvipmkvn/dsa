@@ -82,28 +82,28 @@ Per language: C# 12 | C++ 16 | Py 2 | JS 1 | Java 1 | Go 1
 
 | Item | Slug | C# | C++ | Py | JS | Java | Go |
 |---|---|---|---|---|---|---|---|
-| Union-Find / Disjoint Set Union | `union-find` |   |   |   |   |   |   |
+| Union-Find / Disjoint Set Union | `union-find` |   |   | ~ |   |   |   |
 
 ### Sorting  (0/8)
 
 | Item | Slug | C# | C++ | Py | JS | Java | Go |
 |---|---|---|---|---|---|---|---|
-| Bubble Sort | `bubble-sort` |   |   |   |   |   |   |
-| Selection Sort | `selection-sort` |   |   |   |   |   |   |
-| Insertion Sort | `insertion-sort` |   |   |   |   |   |   |
-| Merge Sort | `merge-sort` |   |   |   |   |   |   |
-| Quick Sort | `quick-sort` |   |   |   |   |   |   |
-| Heap Sort | `heap-sort` |   |   |   |   |   |   |
-| Counting Sort | `counting-sort` |   |   |   |   |   |   |
-| Radix Sort | `radix-sort` |   |   |   |   |   |   |
+| Bubble Sort | `bubble-sort` |   |   | ~ |   |   |   |
+| Selection Sort | `selection-sort` |   |   | ~ |   |   |   |
+| Insertion Sort | `insertion-sort` |   |   | ~ |   |   |   |
+| Merge Sort | `merge-sort` |   |   | ~ |   |   |   |
+| Quick Sort | `quick-sort` |   |   | ~ |   |   |   |
+| Heap Sort | `heap-sort` |   |   | ~ |   |   |   |
+| Counting Sort | `counting-sort` |   |   | ~ |   |   |   |
+| Radix Sort | `radix-sort` |   |   | ~ |   |   |   |
 
 ### Searching  (0/3)
 
 | Item | Slug | C# | C++ | Py | JS | Java | Go |
 |---|---|---|---|---|---|---|---|
-| Linear Search | `linear-search` |   |   |   |   |   |   |
-| Binary Search | `binary-search` |   |   |   |   |   |   |
-| Binary Search Bounds (lower/upper) | `binary-search-bounds` |   |   |   |   |   |   |
+| Linear Search | `linear-search` |   |   | ~ |   |   |   |
+| Binary Search | `binary-search` |   |   | ~ |   |   |   |
+| Binary Search Bounds (lower/upper) | `binary-search-bounds` |   |   | ~ |   |   |   |
 
 ### Recursion & Backtracking  (0/4)
 
